@@ -1068,17 +1068,26 @@
       box-sizing: border-box;
     }
     html[data-theme="dark"] .pm-page-order-dialog { --pm-page-order-bg: #252525; --pm-page-order-text: #eee; color-scheme: dark; }
+    .pm-page-order-dialog:not([open]) { display: none; }
     .pm-page-order-dialog::backdrop { background: rgb(0 0 0 / 55%); }
     .pm-page-order-dialog h3 { margin: 0 0 8px; }
     .pm-page-order-help { margin: 0 0 8px; }
     .pm-page-order-dialog fieldset { margin: 0 0 8px; padding: 6px 8px 8px; border: 1px solid #888; border-radius: 6px; min-width: 0; }
     .pm-page-order-dialog legend { padding: 0 4px; font-weight: 600; }
-    .pm-page-order-dialog label.pm-page-order-radio { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
     .pm-page-order-dialog label { display: grid; gap: 4px; margin-bottom: 8px; }
     .pm-page-order-dialog input, .pm-page-order-dialog select { font: inherit; padding: 6px; min-width: 0; }
     .pm-page-order-dialog [role="status"]:empty { display: none; }
-    .pm-page-order-actions { display: flex; justify-content: flex-end; gap: 8px; }
-    .pm-page-order-actions button { padding: 6px 12px; cursor: pointer; }
+    .pm-page-order-dialog .pm-wm-actions { margin-top: 8px; }
+    .pm-page-order-position { display: flex; align-items: end; gap: 6px; margin-bottom: 8px; }
+    .pm-page-order-dialog .pm-page-order-position label { flex: 1; min-width: 0; margin: 0; }
+    .pm-page-order-position > button { padding: 6px 9px; font: inherit; cursor: pointer; }
+    .pm-page-order-picker {
+      position: fixed; z-index: 99980; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; max-width: calc(100vw - 24px);
+      border-radius: 8px; background: #2c3e50; color: #fff; box-shadow: 0 3px 10px #0006;
+    }
+    body.pm-page-order-picking .page { pointer-events: auto !important; cursor: crosshair !important; }
+    body.pm-page-order-picking .page:hover { outline: 2px solid #3498db; }
 
     #watermarkBtn,
     #headerFooterBtn,
@@ -8378,9 +8387,9 @@
           </button>
           <button id="pmOrderPagesBtn" type="button" class="icon-btn" aria-controls="pmPageOrderFlyout" aria-expanded="false" title="Упорядочить страницы" data-i18n-title="pmPageOrder">⇅</button>
           <div id="pmPageOrderFlyout" role="group" aria-labelledby="pmOrderPagesBtn" hidden>
-            <button type="button" class="icon-btn" data-order-action="Reverse" data-i18n-title="pmPageReverse" data-i18n-aria="pmPageReverse" title="Обратить порядок" aria-label="Обратить порядок">↕</button>
-            <button type="button" class="icon-btn" data-order-action="Move" data-i18n-title="pmPageMove" data-i18n-aria="pmPageMove" title="Переместить страницы" aria-label="Переместить страницы">⇥</button>
-            <button type="button" class="icon-btn" data-order-action="Replace" data-i18n-title="pmPageReplace" data-i18n-aria="pmPageReplace" title="Заменить диапазон страниц" aria-label="Заменить диапазон страниц">⇄</button>
+            <button type="button" class="icon-btn" data-order-action="Reverse" data-i18n-title="pmPageReverseHelp" data-i18n-aria="pmPageReverse" title="Упорядочить выбранные страницы в обратном порядке" aria-label="Обратить порядок">↕</button>
+            <button type="button" class="icon-btn" data-order-action="Move" data-i18n-title="pmPageMoveTip" data-i18n-aria="pmPageMove" title="Переместить страницы внутри документа или между документами" aria-label="Переместить страницы">⇥</button>
+            <button type="button" class="icon-btn" data-order-action="Replace" data-i18n-aria="pmPageReplace" aria-label="Заменить диапазон страниц">⇄</button>
           </div>
         </div>
         <div class="delete-wrapper">
@@ -10399,8 +10408,6 @@
         pmPageReverseHelp: 'Упорядочить выбранные страницы в обратном порядке',
         pmPageMoveFrom: 'Откуда переместить',
         pmPageMoveTo: 'Куда переместить',
-        pmPageMoveSelected: 'Выделенный диапазон страниц',
-        pmPageMoveManual: 'Указать страницы вручную',
         pmPageMoveDestination: 'Документ назначения',
         pmPageMovePagesError: 'Укажите существующие страницы без пометок на удаление, например 2, 5–7.',
         pmPageMovePositionError: 'Укажите один номер страницы от 1 до {max}.',
@@ -10409,10 +10416,13 @@
         pmPageSelect: 'Выбрать по номерам',
         pmPageNumbers: 'Номера страниц',
         pmPageBefore: 'Перед страницей №',
-        pmPageSource: 'Документ-источник',
-        pmPageSourceRange: 'Страницы источника',
+        pmPageSource: 'Из какого документа взять страницы',
+        pmPageSourceRange: 'Какие страницы взять',
+        pmPageReplaceTarget: 'Какие страницы заменить в текущем документе',
+        pmPagePick: 'Выбрать страницу в документе',
+        pmPagePickHelp: 'Выберите вкладку, затем нажмите на страницу, перед которой нужно вставить перемещаемые страницы.',
+        pmPageMoveTip: 'Переместить страницы внутри документа или между документами',
         pmPageInvalid: 'Проверьте номера страниц. Для замены нужен непрерывный диапазон без страниц, помеченных на удаление.',
-        pmPageApply: 'Применить',
         pmPagePreview: 'Заменить {old} стр. на {new} стр. из «{file}»?',
         ctxSelectPages: 'Выбрать страницы', ctxSelectAll: 'Выбрать все (Ctrl+A)', ctxSelectEven: 'Выбрать чётные', ctxSelectOdd: 'Выбрать нечётные',
         ctxSelectMode: 'Режим выбора',
@@ -10936,8 +10946,6 @@
         pmPageReverseHelp: 'Arrange the selected pages in reverse order',
         pmPageMoveFrom: 'Move from',
         pmPageMoveTo: 'Move to',
-        pmPageMoveSelected: 'Selected page range',
-        pmPageMoveManual: 'Enter pages manually',
         pmPageMoveDestination: 'Destination document',
         pmPageMovePagesError: 'Enter existing pages that are not marked for deletion, for example 2, 5–7.',
         pmPageMovePositionError: 'Enter one page number from 1 to {max}.',
@@ -10946,10 +10954,13 @@
         pmPageSelect: 'Select by number',
         pmPageNumbers: 'Page numbers',
         pmPageBefore: 'Before page number',
-        pmPageSource: 'Source document',
-        pmPageSourceRange: 'Source pages',
+        pmPageSource: 'Take pages from document',
+        pmPageSourceRange: 'Pages to take',
+        pmPageReplaceTarget: 'Pages to replace in the current document',
+        pmPagePick: 'Pick a page in the document',
+        pmPagePickHelp: 'Choose a tab, then click the page before which you want to insert the moved pages.',
+        pmPageMoveTip: 'Move pages within a document or between documents',
         pmPageInvalid: 'Check the page numbers. Replacement requires a contiguous range with no pages marked for deletion.',
-        pmPageApply: 'Apply',
         pmPagePreview: 'Replace {old} page(s) with {new} page(s) from “{file}”?',
         ctxSelectPages: 'Select pages', ctxSelectAll: 'Select all (Ctrl+A)', ctxSelectEven: 'Select even', ctxSelectOdd: 'Select odd',
         ctxSelectMode: 'Selection mode',
@@ -11473,8 +11484,6 @@
         pmPageReverseHelp: 'Ordenar las páginas seleccionadas en orden inverso',
         pmPageMoveFrom: 'Mover desde',
         pmPageMoveTo: 'Mover a',
-        pmPageMoveSelected: 'Rango de páginas seleccionado',
-        pmPageMoveManual: 'Indicar las páginas manualmente',
         pmPageMoveDestination: 'Documento de destino',
         pmPageMovePagesError: 'Indica páginas existentes sin marcas de eliminación, por ejemplo 2, 5–7.',
         pmPageMovePositionError: 'Indica un solo número de página del 1 al {max}.',
@@ -11483,10 +11492,13 @@
         pmPageSelect: 'Seleccionar por número',
         pmPageNumbers: 'Números de página',
         pmPageBefore: 'Antes de la página n.º',
-        pmPageSource: 'Documento de origen',
-        pmPageSourceRange: 'Páginas de origen',
+        pmPageSource: 'Documento del que se tomarán las páginas',
+        pmPageSourceRange: 'Páginas que se tomarán',
+        pmPageReplaceTarget: 'Páginas que se reemplazarán en el documento actual',
+        pmPagePick: 'Elegir una página del documento',
+        pmPagePickHelp: 'Elige una pestaña y haz clic en la página antes de la que quieres insertar las páginas movidas.',
+        pmPageMoveTip: 'Mover páginas dentro de un documento o entre documentos',
         pmPageInvalid: 'Comprueba los números. Para reemplazar, usa un rango continuo sin páginas marcadas para eliminar.',
-        pmPageApply: 'Aplicar',
         pmPagePreview: '¿Reemplazar {old} pág. por {new} pág. de «{file}»?',
         ctxSelectPages: 'Seleccionar páginas', ctxSelectAll: 'Seleccionar todas (Ctrl+A)', ctxSelectEven: 'Seleccionar pares', ctxSelectOdd: 'Seleccionar impares',
         ctxSelectMode: 'Modo selección',
@@ -12077,8 +12089,6 @@
         pmPageReverseHelp: '按相反顺序排列选定的页面',
         pmPageMoveFrom: '移动来源',
         pmPageMoveTo: '移动目标',
-        pmPageMoveSelected: '选定的页面范围',
-        pmPageMoveManual: '手动输入页码',
         pmPageMoveDestination: '目标文档',
         pmPageMovePagesError: '请输入存在且未标记删除的页码，例如 2, 5–7。',
         pmPageMovePositionError: '请输入 1 至 {max} 之间的一个页码。',
@@ -12087,10 +12097,13 @@
         pmPageSelect: '按页码选择',
         pmPageNumbers: '页码',
         pmPageBefore: '移到此页之前',
-        pmPageSource: '源文档',
-        pmPageSourceRange: '源页面',
+        pmPageSource: '从哪个文档获取页面',
+        pmPageSourceRange: '要获取的页面',
+        pmPageReplaceTarget: '当前文档中要替换的页面',
+        pmPagePick: '在文档中选择页面',
+        pmPagePickHelp: '选择标签页，再点击要在其前面插入移动页面的页面。',
+        pmPageMoveTip: '在文档内或文档之间移动页面',
         pmPageInvalid: '请检查页码。替换需要连续的页面范围，且不能包含标记删除的页面。',
-        pmPageApply: '应用',
         pmPagePreview: '将 {old} 页替换为“{file}”中的 {new} 页？',
         ctxSelectPages: '选择页面', ctxSelectAll: '全选 (Ctrl+A)', ctxSelectEven: '选择偶数页', ctxSelectOdd: '选择奇数页',
         ctxSelectMode: '选择模式',
@@ -24220,7 +24233,8 @@
 
     function pmOpenPageOrderDialog(action) {
       if (!pdfDoc || isLoading) return;
-      const target = pdfDoc;
+      let target = pdfDoc;
+      const originId = pmActiveId;
       const count = target.getPageCount();
       const pageIndices = Array.from({ length: count }, (_, i) => i);
       const visible = pageIndices.filter(i => !deletedPagesHidden || !markedForDeletion.has(i));
@@ -24229,7 +24243,7 @@
         ? [visible.indexOf(selected[0]) + 1, visible.indexOf(selected.at(-1)) + 1].filter((n, i) => i === 0 || selected.length > 1).join('–')
         : visible.flatMap((index, i) => selected.includes(index) ? [i + 1] : []).join(', ');
       const dialog = document.createElement('dialog');
-      dialog.className = 'pm-page-order-dialog modal-overlay-active';
+      dialog.className = 'pm-page-order-dialog pm-wm-box modal-overlay-active';
       const textField = (id, label, value = '', placeholder = '1–3, 8') =>
         `<label>${escapeHtml(t(label))}<input name="${id}" value="${escapeHtml(value)}" placeholder="${placeholder}" required></label>`;
       dialog.innerHTML = `<form>
@@ -24238,24 +24252,25 @@
         ${action === 'Move' ? `
           <fieldset>
             <legend>${escapeHtml(t('pmPageMoveFrom'))}</legend>
-            <label class="pm-page-order-radio"><input type="radio" name="moveSource" value="selected" ${selected.length ? 'checked' : 'disabled'}> ${escapeHtml(t('pmPageMoveSelected'))}</label>
-            <label class="pm-page-order-radio"><input type="radio" name="moveSource" value="manual" ${selected.length ? '' : 'checked'}> ${escapeHtml(t('pmPageMoveManual'))}</label>
             ${textField('pages', 'pmPageNumbers', selectionText)}
           </fieldset>
           <fieldset>
             <legend>${escapeHtml(t('pmPageMoveTo'))}</legend>
             <label>${escapeHtml(t('pmPageMoveDestination'))}<select name="destination"></select></label>
-            ${textField('before', 'pmPageBefore', '', '1')}
+            <div class="pm-page-order-position">
+              ${textField('before', 'pmPageBefore', '', '1')}
+              <button type="button" class="pm-wm-cancel" data-pick-page title="${escapeHtml(t('pmPagePick'))}" aria-label="${escapeHtml(t('pmPagePick'))}">⌖</button>
+            </div>
             <small data-position-help></small>
           </fieldset>` :
-          textField('pages', 'pmPageNumbers', action === 'Select' ? '' : selectionText ||
+          textField('pages', action === 'Replace' ? 'pmPageReplaceTarget' : 'pmPageNumbers', action === 'Select' ? '' : selectionText ||
             (action === 'Reverse' && visible.length > 1 ? `1–${visible.length}` : ''))}
         ${action === 'Replace' ? `<label>${escapeHtml(t('pmPageSource'))}<select name="source"></select></label>
           ${textField('sourcePages', 'pmPageSourceRange', '', '1–3')}` : ''}
         <p role="status"></p>
-        <div class="pm-page-order-actions">
-          <button type="button" data-cancel>${escapeHtml(t('mergeOrderCancel'))}</button>
-          <button type="submit">${escapeHtml(t('pmPageApply'))}</button>
+        <div class="pm-wm-actions">
+          <button type="submit" class="pm-wm-ok">${escapeHtml(t('wmApply'))}</button>
+          <button type="button" class="pm-wm-cancel" data-cancel>${escapeHtml(t('wmCancel'))}</button>
         </div>
       </form>`;
       const form = dialog.querySelector('form');
@@ -24291,30 +24306,37 @@
         destination.addEventListener('change', updatePositionHelp);
         updatePositionHelp();
 
-        const sourceMode = form.elements.namedItem('moveSource');
-        const pagesField = form.elements.namedItem('pages');
-        let manualPages = selectionText;
-        function updateSourceMode() {
-          const fromSelection = sourceMode.value === 'selected';
-          pagesField.readOnly = fromSelection;
-          pagesField.value = fromSelection ? selectionText : manualPages;
-        }
-        pagesField.addEventListener('input', () => { manualPages = pagesField.value; });
-        [...sourceMode].forEach(input => input.addEventListener('change', updateSourceMode));
-        updateSourceMode();
+        form.querySelector('[data-pick-page]').onclick = () => {
+          picking = true;
+          dialog.close();
+          pmPickPageMoveDestination(originId, destinations, async (picked, restored) => {
+            picking = false;
+            if (!restored) { dialog.remove(); return; }
+            target = pdfDoc;
+            if (picked) {
+              destination.value = String(destinations.findIndex(tab => tab.id === picked.tabId));
+              beforeField.value = String(picked.page);
+              updatePositionHelp();
+            }
+            dialog.showModal();
+            beforeField.focus();
+          });
+        };
       }
+      let picking = false;
       let pending = null;
       function clearPreview() { pending = null; status.textContent = ''; }
       form.addEventListener('input', clearPreview);
       form.addEventListener('change', clearPreview);
       form.querySelector('[data-cancel]').onclick = () => dialog.close();
-      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      dialog.addEventListener('close', () => {
+        if (!picking && !dialog.open) dialog.remove();
+      });
       form.onsubmit = async e => {
         e.preventDefault();
         if (pdfDoc !== target || isLoading) { dialog.close(); return; }
         const values = new FormData(form);
-        const indices = action === 'Move' && values.get('moveSource') === 'selected'
-          ? selected : pmPageNumbers(values.get('pages'), visible);
+        const indices = pmPageNumbers(values.get('pages'), visible);
         const invalid = (key = 'pmPageInvalid', params) => { status.textContent = t(key, params); };
         if (action === 'Move' && (!indices?.length || indices.some(index => markedForDeletion.has(index)))) {
           invalid('pmPageMovePagesError');
@@ -24384,6 +24406,89 @@
       };
       document.body.appendChild(dialog);
       dialog.showModal();
+    }
+
+    function pmPickPageMoveDestination(originId, destinations, onDone) {
+      const banner = document.createElement('div');
+      banner.className = 'pm-page-order-picker';
+      banner.setAttribute('role', 'status');
+      banner.innerHTML = `<span>${escapeHtml(t('pmPagePickHelp'))}</span>
+        <button type="button" class="pm-wm-cancel">${escapeHtml(t('wmCancel'))}</button>`;
+      document.body.appendChild(banner);
+      document.body.classList.add('pm-page-order-picking');
+
+      let switching = false;
+      let done = false;
+      async function finish(picked) {
+        if (done || switching) return;
+        done = true;
+        window.removeEventListener('pointerdown', onPress, true);
+        window.removeEventListener('mousedown', onPress, true);
+        window.removeEventListener('click', onClick, true);
+        window.removeEventListener('keydown', onKey, true);
+        banner.remove();
+        document.body.classList.remove('pm-page-order-picking');
+        try {
+          if (pmActiveId !== originId) await pmActivate(originId);
+          await onDone(picked, pmActiveId === originId && !!pdfDoc);
+        } catch (error) {
+          console.error(error);
+          await onDone(null, false);
+        }
+      }
+
+      function onPress(event) {
+        // Leave native scrolling available while blocking page and tab drags.
+        event.stopImmediatePropagation();
+      }
+
+      async function onClick(event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const node = event.target;
+        if (banner.contains(node)) {
+          if (node.closest('button')) await finish(null);
+          return;
+        }
+        if (switching || isLoading) return;
+
+        const tab = node.closest('[data-tab-id]');
+        if (tab && tabBarEl?.contains(tab)) {
+          const tabId = Number(tab.dataset.tabId);
+          if (tabId === pmActiveId || !destinations.some(item => item.id === tabId)) return;
+          switching = true;
+          try {
+            await pmActivate(tabId);
+          } catch (error) {
+            console.error(error);
+          } finally {
+            switching = false;
+          }
+          return;
+        }
+
+        const card = node.closest('.page[data-index]');
+        if (!card) return;
+        const pane = pmPar.on && pmPar.panes.find(item => item.pages.contains(card));
+        const container = pane ? pane.pages : pagesContainer;
+        const tabId = pane ? pane.tabId : pmActiveId;
+        if (!container.contains(card) || !destinations.some(item => item.id === tabId)) return;
+        const visibleCards = [...container.querySelectorAll('.page[data-index]')].filter(page => page.style.display !== 'none');
+        const page = visibleCards.indexOf(card) + 1;
+        if (page) await finish({ tabId, page });
+      }
+
+      function onKey(event) {
+        if (event.key === 'Tab' || (event.key === 'Enter' && banner.contains(event.target))) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.key === 'Escape') void finish(null);
+      }
+
+      window.addEventListener('pointerdown', onPress, true);
+      window.addEventListener('mousedown', onPress, true);
+      window.addEventListener('click', onClick, true);
+      window.addEventListener('keydown', onKey, true);
     }
 
     async function pmMovePagesToDocument(indices, destinationId, beforePage) {
