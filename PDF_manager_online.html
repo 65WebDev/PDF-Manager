@@ -10463,6 +10463,12 @@
         imgSaveContinue: 'Продолжить',
         imgSaveCancel: 'Отмена',
         mergeOrderTitle: 'Порядок объединения файлов',
+        mergeDuplexMode: 'Собрать двусторонний скан',
+        mergeDuplexReverse: 'Обороты в обратном порядке',
+        mergeDuplexFront: 'Лицевые стороны',
+        mergeDuplexBack: 'Оборотные стороны',
+        mergeDuplexCount: 'Лицевых страниц должно быть столько же, сколько оборотных, или на одну больше.',
+        mergeDuplexPreview: 'Первые страницы: {order}',
         mergeOrderHelp: 'Перетаскивайте строки для изменения порядка или файлы из проводника в список — место вставки подсвечивается синей полосой. Кнопка «×» исключает файл из списка.',
         mergeOrderCancel: 'Отмена',
         mergeOrderConfirm: 'Подтвердить объединение',
@@ -10973,6 +10979,12 @@
         imgSaveContinue: 'Continue',
         imgSaveCancel: 'Cancel',
         mergeOrderTitle: 'File merge order',
+        mergeDuplexMode: 'Assemble duplex scan',
+        mergeDuplexReverse: 'Reverse back sides',
+        mergeDuplexFront: 'Front sides',
+        mergeDuplexBack: 'Back sides',
+        mergeDuplexCount: 'The front file must have the same number of pages as the back file, or one more.',
+        mergeDuplexPreview: 'First pages: {order}',
         mergeOrderHelp: 'Drag rows to change order, or drop files from Explorer into the list — the insert position is highlighted with a blue line. The «×» button excludes a file from the list.',
         mergeOrderCancel: 'Cancel',
         mergeOrderConfirm: 'Confirm merge',
@@ -11483,6 +11495,12 @@
         imgSaveContinue: 'Continuar',
         imgSaveCancel: 'Cancelar',
         mergeOrderTitle: 'Orden de combinación de archivos',
+        mergeDuplexMode: 'Combinar escaneo a doble cara',
+        mergeDuplexReverse: 'Invertir reversos',
+        mergeDuplexFront: 'Anversos',
+        mergeDuplexBack: 'Reversos',
+        mergeDuplexCount: 'El archivo de anversos debe tener tantas páginas como el de reversos, o una más.',
+        mergeDuplexPreview: 'Primeras páginas: {order}',
         mergeOrderHelp: 'Arrastre las filas para cambiar el orden, o suelte archivos del explorador en la lista — la posición de inserción se resalta con una línea azul. El botón «×» excluye un archivo de la lista.',
         mergeOrderCancel: 'Cancelar',
         mergeOrderConfirm: 'Confirmar combinación',
@@ -12060,6 +12078,12 @@
         imgSaveContinue: '继续',
         imgSaveCancel: '取消',
         mergeOrderTitle: '文件合并顺序',
+        mergeDuplexMode: '合并双面扫描',
+        mergeDuplexReverse: '反转背面页序',
+        mergeDuplexFront: '正面',
+        mergeDuplexBack: '背面',
+        mergeDuplexCount: '正面页数必须与背面相同或多一页。',
+        mergeDuplexPreview: '前几页：{order}',
         mergeOrderHelp: '拖动行以更改顺序，或将资源管理器中的文件拖放到列表中 — 插入位置会以蓝线高亮显示。「×」按钮可将文件从列表中移除。',
         mergeOrderCancel: '取消',
         mergeOrderConfirm: '确认合并',
@@ -34262,14 +34286,15 @@
       if (!files || files.length === 0) return;
       const forceNewTab = !!(options && options.forceNewTab);
 
-      const runMerge = async (orderedFiles) => {
+      const runMerge = async (orderedFiles, duplex = null) => {
         // A new tab is needed if tabs are enabled, and either (a) nothing now
         // not open - a "from scratch" merge should create a tab like normal
         // opening a file, and not just exposing pdfDoc, bypassing the tab system;
         // or (b) forceNewTab is explicitly requested (dragging onto the button when already
         // open document - the result should not be mixed with the current one).
         const tabsOn = typeof pmTabsEnabled === 'function' && pmTabsEnabled();
-        const creatingNewTab = tabsOn && (forceNewTab || (!pdfDoc && !pmActiveIsEmptyNewDoc()));
+        const creatingNewTab = tabsOn && (duplex || forceNewTab || (!pdfDoc && !pmActiveIsEmptyNewDoc()));
+        const previousTabId = pmActiveId;
         let newSession = null;
         if (creatingNewTab) {
           if (!pmCanAddTab()) {
@@ -34277,6 +34302,7 @@
             return;
           }
           if (pmActiveId != null) pmCaptureActive();
+          if (duplex && pmPar.on) pmParTeardown();
           newSession = pmNewSession();
           pmTabs.push(newSession);
           pmActiveId = newSession.id;
@@ -34285,7 +34311,7 @@
           pmRenderBar(); pmSyncLayout();
         }
 
-        await performMerge(orderedFiles);
+        await performMerge(orderedFiles, duplex);
 
         if (newSession) {
           if (!pdfDoc) {
@@ -34293,7 +34319,8 @@
             // an empty blank tab, as when opening a file normally.
             pmTabs = pmTabs.filter(x => x.id !== newSession.id);
             if (pmTabs.length) {
-              await pmActivate(pmTabs[Math.min(pmTabs.length - 1, 0)].id, true);
+              const previousTab = duplex && pmTabs.find(tab => tab.id === previousTabId);
+              await pmActivate((previousTab || pmTabs[0]).id, true);
             } else {
               pmActiveId = null;
               pmClearToEmpty();
@@ -34309,7 +34336,7 @@
       if (files.length === 1) {
         await runMerge(files);     // one file - no order window
       } else {
-        showMergeOrderModal(files, runMerge);
+        showMergeOrderModal(files, runMerge, true);
       }
     }
     // Tauri native DnD bridge (scripts/prepare-tauri-ui.mjs) resolves via window.*.
@@ -34364,7 +34391,40 @@
     }
 
     // Performs the actual join
-    async function performMerge(files) {
+    function pmDuplexPageOrder(front, back, reverse) {
+      if (back < 1 || front < back || front > back + 1) return null;
+      const order = [];
+      for (let i = 0; i < front; i++) {
+        order.push([0, i]);
+        if (i < back) order.push([1, reverse ? back - i - 1 : i]);
+      }
+      return order;
+    }
+
+    async function pmAssembleDuplex(files, reverse) {
+      const sources = [];
+      for (const file of files) {
+        const bytes = await fileToPdfBytes(file, true);
+        if (!bytes || isLoadingCancelled) return null;
+        sources.push(await PDFLib.PDFDocument.load(bytes));
+        if (isLoadingCancelled) return null;
+      }
+      const order = pmDuplexPageOrder(sources[0].getPageCount(), sources[1].getPageCount(), reverse);
+      if (!order) {
+        alert(t('mergeDuplexCount'));
+        return null;
+      }
+      const result = await PDFLib.PDFDocument.create();
+      const copied = [];
+      for (const source of sources) {
+        copied.push(await result.copyPages(source, source.getPageIndices()));
+        if (isLoadingCancelled) return null;
+      }
+      for (const [source, index] of order) result.addPage(copied[source][index]);
+      return result;
+    }
+
+    async function performMerge(files, duplex = null) {
       activeOperationId++;
       isLoadingCancelled = false;
 
@@ -34383,9 +34443,15 @@
         ? pmTabs.find(x => x.id === pmActiveId) : null;
 
       try {
+        const assembled = duplex ? await pmAssembleDuplex(files, duplex.reverse) : null;
+        if (duplex && (!assembled || isLoadingCancelled)) return;
         if (!pdfDoc) {
-          pdfDoc = await PDFLib.PDFDocument.create();
+          pdfDoc = assembled || await PDFLib.PDFDocument.create();
           if (!newDocTab) currentFileName = files.length === 1 ? files[0].name : t('mergedFileNameDefault');
+        }
+        if (assembled && wasCreatingNewDocument) {
+          setDocumentDirty(true);
+          invalidateHQ();
         }
 
         const wasEmpty = wasCreatingNewDocument; // association from scratch?
@@ -34395,11 +34461,15 @@
         // document - we render ONLY new (added) pages incrementally.
         let renderedIncrementally = false;
 
-        for (let file of files) {
+        const inputs = assembled ? (wasEmpty ? [] : [null]) : files;
+        for (const file of inputs) {
           if (isLoadingCancelled) break;
-          const ab = await fileToPdfBytes(file, true);
-          if (ab === null) continue;  // file skipped (could not open)
-          const newDoc = await PDFLib.PDFDocument.load(ab);
+          let newDoc = assembled;
+          if (!newDoc) {
+            const ab = await fileToPdfBytes(file, true);
+            if (ab === null) continue;  // file skipped (could not open)
+            newDoc = await PDFLib.PDFDocument.load(ab);
+          }
           const srcCount = newDoc.getPageCount();
           const startIdx = pdfDoc.getPageCount();          // index from which we add
           const copied = await pdfDoc.copyPages(newDoc, newDoc.getPageIndices());
@@ -34454,8 +34524,8 @@
           // Content put into a new document: something to save now - its
           // first history step is this very content, so without the flag
           // closing it would not ask (see pmUnsavedNewDoc).
-          if (newDocTab && pdfDoc && pdfDoc.getPageCount() > 0) {
-            newDocTab.newDocEmpty = false;
+          if ((newDocTab || duplex) && pdfDoc && pdfDoc.getPageCount() > 0) {
+            if (newDocTab) newDocTab.newDocEmpty = false;
             pmUnsavedNewDoc = true;
             documentDirty = true;
             updateInfo();
@@ -34469,6 +34539,7 @@
         if (wasCreatingNewDocument) historyPushSuspended = false;
       } finally {
         hideLoading();
+        if (duplex && !pdfDoc) historyPushSuspended = false;
         // Merged (or failed): nothing left for the overlay's X to roll back
         // (see pmLoadingIsCancelable).
         wasCreatingNewDocument = false;
@@ -34477,7 +34548,7 @@
     }
 
     // Modal window for selecting file order
-    async function showMergeOrderModal(files, onConfirm) {
+    async function showMergeOrderModal(files, onConfirm, allowDuplex = false) {
       const modal = document.createElement('div');
       modal.className = 'modal-overlay-active';
       modal.style.cssText = `
@@ -34499,6 +34570,14 @@
           ${escapeHtml(t('mergeOrderHelp'))}
         </p>
         <div id="fileList" style="max-height: 320px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px;"></div>
+        ${allowDuplex ? `
+          <div id="pmMergeDuplex" hidden style="margin-bottom: 16px;">
+            <label><input id="pmMergeDuplexMode" type="checkbox"> ${escapeHtml(t('mergeDuplexMode'))}</label>
+            <div id="pmMergeDuplexDetails" hidden style="margin-top: 8px;">
+              <label><input id="pmMergeDuplexReverse" type="checkbox"> ${escapeHtml(t('mergeDuplexReverse'))}</label>
+              <p id="pmMergeDuplexPreview" aria-live="polite" style="margin: 8px 0 0;"></p>
+            </div>
+          </div>` : ''}
         <div style="display: flex; gap: 12px; justify-content: flex-end;">
           <button id="cancelBtn" style="padding: 10px 20px; border-radius: 6px; border: 1px solid #ccc; background: white; cursor: pointer;">${escapeHtml(t('mergeOrderCancel'))}</button>
           <button id="confirmBtn" style="padding: 10px 24px; border-radius: 6px; border: none; background: #27ae60; color: white; cursor: pointer; font-weight: bold;">${escapeHtml(t('mergeOrderConfirm'))}</button>
@@ -34568,11 +34647,38 @@
       const MERGE_REORDER_THRESHOLD_PX = 4;
       const confirmBtn = content.querySelector('#confirmBtn');
 
+      const duplexPanel = content.querySelector('#pmMergeDuplex');
+      const duplexMode = content.querySelector('#pmMergeDuplexMode');
+      const duplexReverse = content.querySelector('#pmMergeDuplexReverse');
+      const duplexDetails = content.querySelector('#pmMergeDuplexDetails');
+      const duplexPreview = content.querySelector('#pmMergeDuplexPreview');
+      duplexMode?.addEventListener('change', renderList);
+      duplexReverse?.addEventListener('change', updateConfirmBtn);
+
+      function canAssembleDuplex() {
+        return allowDuplex && currentOrder.length === 2 && currentOrder.every(item =>
+          /\.pdf$/i.test(item.file.name) && Number.isInteger(item.pageCount));
+      }
+
       function updateConfirmBtn() {
-        const empty = currentOrder.length === 0;
-        confirmBtn.disabled = empty;
-        confirmBtn.style.opacity = empty ? '0.5' : '1';
-        confirmBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+        let disabled = currentOrder.length === 0;
+        if (duplexPanel) {
+          duplexPanel.hidden = !canAssembleDuplex();
+          if (duplexPanel.hidden) duplexMode.checked = false;
+          duplexDetails.hidden = !duplexMode.checked;
+          if (duplexMode.checked) {
+            const order = pmDuplexPageOrder(currentOrder[0].pageCount, currentOrder[1].pageCount, duplexReverse.checked);
+            disabled = !order;
+            duplexPreview.textContent = order ? t('mergeDuplexPreview', {
+              order: order.slice(0, 4).map(([source, index]) =>
+                t(source ? 'mergeDuplexBack' : 'mergeDuplexFront') + ' ' + (index + 1)).join(' → ') +
+                (order.length > 4 ? ' …' : '')
+            }) : t('mergeDuplexCount');
+          }
+        }
+        confirmBtn.disabled = disabled;
+        confirmBtn.style.opacity = disabled ? '0.5' : '1';
+        confirmBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
       }
 
       function renderList() {
@@ -34611,7 +34717,7 @@
 
           row.innerHTML = `
             <span style="color: #888; width: 24px; text-align: right; flex-shrink: 0;">${index + 1}.</span>
-            <span style="flex: 1; font-size: 15px; word-break: break-all; min-width: 0;">${escapeHtml(file.name)}</span>
+            <span style="flex: 1; font-size: 15px; word-break: break-all; min-width: 0;">${escapeHtml(file.name)}${duplexMode?.checked && canAssembleDuplex() ? `<br><small>${escapeHtml(t(index === 0 ? 'mergeDuplexFront' : 'mergeDuplexBack'))}</small>` : ''}</span>
             <span style="flex-shrink: 0; margin-left: 12px;">${pageLabel}</span>
           `;
 
@@ -35002,18 +35108,12 @@
         closeMergeOrderModal();
       };
 
-      content.querySelector('#confirmBtn').onclick = () => {
-        if (!currentOrder.length) return;
-        // Returning only File objects in the required order
+      confirmBtn.onclick = () => {
+        if (confirmBtn.disabled) return;
         const orderedFiles = currentOrder.map(item => item.file);
-        clearMergePointerReorder();
-        hideMergeOrderOsHint();
-        try {
-          if (window.__pmMergeOrderOsTarget) delete window.__pmMergeOrderOsTarget;
-        } catch (_) {}
-        document.removeEventListener('keydown', onMergeModalKeydown);
-        document.body.removeChild(modal);
-        onConfirm(orderedFiles);
+        const duplex = duplexMode?.checked ? { reverse: duplexReverse.checked } : null;
+        closeMergeOrderModal();
+        onConfirm(orderedFiles, duplex);
       };
 
       modal.onclick = (e) => {
