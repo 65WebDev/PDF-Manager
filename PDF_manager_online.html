@@ -1072,6 +1072,15 @@
     .pm-page-order-dialog:not([open]) { display: none; }
     .pm-page-order-dialog::backdrop { background: rgb(0 0 0 / 55%); }
     .pm-page-order-dialog h3 { margin: 0 0 8px; }
+    .pm-page-order-dialog.pm-page-order-draggable {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      max-width: var(--pm-order-editor-width);
+      max-height: var(--pm-order-editor-height);
+    }
+    .pm-page-order-draggable h3 { cursor: grab; user-select: none; touch-action: none; }
+    .pm-page-order-draggable h3:active { cursor: grabbing; }
     .pm-page-order-help { margin: 0 0 8px; }
     .pm-page-order-dialog fieldset { margin: 0 0 8px; padding: 6px 8px 8px; border: 1px solid #888; border-radius: 6px; min-width: 0; }
     .pm-page-order-dialog legend { padding: 0 4px; font-weight: 600; }
@@ -24237,6 +24246,72 @@
       return rest.slice(0, position).concat(indices, rest.slice(position));
     }
 
+    function pmMakePageOrderDialogDraggable(dialog) {
+      const heading = dialog.querySelector('h3');
+      dialog.classList.add('pm-page-order-draggable');
+      let position = null;
+      let drag = null;
+
+      function editorBounds() {
+        const area = pmPar.on && pmPar.work ? pmPar.work : scrollContainer;
+        const rect = area.getBoundingClientRect();
+        const left = Math.max(0, rect.left);
+        const top = Math.max(0, rect.top);
+        const right = Math.min(window.innerWidth, rect.right);
+        const bottom = Math.min(window.innerHeight, rect.bottom);
+        if (right <= left || bottom <= top) {
+          return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+        }
+        return { left, top, right, bottom };
+      }
+
+      function place(requested = position) {
+        if (!dialog.open) return;
+        const bounds = editorBounds();
+        dialog.style.setProperty('--pm-order-editor-width', (bounds.right - bounds.left) + 'px');
+        dialog.style.setProperty('--pm-order-editor-height', (bounds.bottom - bounds.top) + 'px');
+        const { width, height } = dialog.getBoundingClientRect();
+        const left = requested?.left ?? (bounds.left + bounds.right - width) / 2;
+        const top = requested?.top ?? (bounds.top + bounds.bottom - height) / 2;
+        position = {
+          left: Math.max(bounds.left, Math.min(left, bounds.right - width)),
+          top: Math.max(bounds.top, Math.min(top, bounds.bottom - height))
+        };
+        dialog.style.left = position.left + 'px';
+        dialog.style.top = position.top + 'px';
+      }
+
+      heading.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !position) return;
+        drag = { id: event.pointerId, x: event.clientX - position.left, y: event.clientY - position.top };
+        heading.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      heading.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        place({ left: event.clientX - drag.x, top: event.clientY - drag.y });
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        heading.addEventListener(type, event => {
+          if (drag?.id === event.pointerId) drag = null;
+        });
+      }
+
+      const reposition = () => place();
+      const observer = new ResizeObserver(reposition);
+      observer.observe(dialog);
+      observer.observe(scrollContainer);
+      if (pmPar.on && pmPar.work) observer.observe(pmPar.work);
+      window.addEventListener('resize', reposition);
+      return {
+        reposition,
+        dispose() {
+          observer.disconnect();
+          window.removeEventListener('resize', reposition);
+        }
+      };
+    }
+
     function pmOpenPageOrderDialog(action) {
       if (!pdfDoc || isLoading) return;
       let target = pdfDoc;
@@ -24279,6 +24354,7 @@
           <button type="button" class="pm-wm-cancel" data-cancel>${escapeHtml(t('wmCancel'))}</button>
         </div>
       </form>`;
+      const dragging = ['Reverse', 'Move', 'Replace'].includes(action) ? pmMakePageOrderDialogDraggable(dialog) : null;
       const form = dialog.querySelector('form');
       const status = form.querySelector('[role="status"]');
       const sources = [{ name: currentFileName, current: true }];
@@ -24317,7 +24393,7 @@
           dialog.close();
           pmPickPageMoveDestination(originId, destinations, async (picked, restored) => {
             picking = false;
-            if (!restored) { dialog.remove(); return; }
+            if (!restored) { removeDialog(); return; }
             target = pdfDoc;
             if (picked) {
               destination.value = String(destinations.findIndex(tab => tab.id === picked.tabId));
@@ -24325,6 +24401,7 @@
               updatePositionHelp();
             }
             dialog.showModal();
+            dragging?.reposition();
             beforeField.focus();
           });
         };
@@ -24335,8 +24412,12 @@
       form.addEventListener('input', clearPreview);
       form.addEventListener('change', clearPreview);
       form.querySelector('[data-cancel]').onclick = () => dialog.close();
+      function removeDialog() {
+        dragging?.dispose();
+        dialog.remove();
+      }
       dialog.addEventListener('close', () => {
-        if (!picking && !dialog.open) dialog.remove();
+        if (!picking && !dialog.open) removeDialog();
       });
       form.onsubmit = async e => {
         e.preventDefault();
@@ -24412,6 +24493,7 @@
       };
       document.body.appendChild(dialog);
       dialog.showModal();
+      dragging?.reposition();
     }
 
     function pmPickPageMoveDestination(originId, destinations, onDone) {
