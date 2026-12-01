@@ -1,10 +1,10 @@
 /* Auto-generated version feed for the About dialog. Do not edit by hand. */
 window.__PDF_MANAGER_VERSION_FEED__ = {
-  "build": "build-263",
-  "number": 263,
-  "commit": "929594da8f4f7ec6580dbd924887aa8bdc870fbd",
-  "shortCommit": "929594d",
-  "date": "2026-11-30T14:59:40Z",
+  "build": "build-264",
+  "number": 264,
+  "commit": "9f1056cbd5153ebb8745da41bb9437088d906ed3",
+  "shortCommit": "9f1056c",
+  "date": "2026-12-01T12:09:36Z",
   "downloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/latest/download/PDF_manager_online.html",
   "offlineDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/latest/download/PDF_manager_offline.html",
   "windowsVersion": "0.1.52",
@@ -14,5 +14,5 @@ window.__PDF_MANAGER_VERSION_FEED__ = {
   "androidVersion": "0.1.52",
   "androidDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/android-v0.1.52",
   "androidApkUrl": "https://github.com/65WebDev/PDF-Manager/releases/download/android-v0.1.52/PDF-Manager_0.1.52.apk",
-  "updatedAt": "2026-11-30T14:59:55.229Z"
+  "updatedAt": "2026-12-01T12:09:50.099Z"
 };
