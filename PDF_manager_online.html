@@ -1097,7 +1097,10 @@
       border-radius: 8px; background: #2c3e50; color: #fff; box-shadow: 0 3px 10px #0006;
     }
     body.pm-page-order-picking .page { pointer-events: auto !important; cursor: crosshair !important; }
-    body.pm-page-order-picking .page:hover { outline: 2px solid #3498db; }
+    body.pm-page-order-picking .page:hover,
+    body.pm-page-order-picking .page.pm-page-order-picked { outline: 2px solid #3498db; }
+    .pm-page-order-picker button { flex-shrink: 0; }
+    .pm-page-order-dialog label.pm-page-order-all { display: flex; align-items: center; gap: 6px; }
 
     #watermarkBtn,
     #headerFooterBtn,
@@ -10433,6 +10436,13 @@
         pmPageBefore: 'Перед страницей №',
         pmPageSource: 'Из какого документа взять страницы',
         pmPageSourceRange: 'Какие страницы взять',
+        pmPageAll: 'Все страницы',
+        pmPageMoveSource: 'Документ-источник',
+        pmPagePickMultiple: 'Выбрать страницы в документе',
+        pmPagePickMultipleHelp: 'Нажмите на нужные страницы и подтвердите выбор.',
+        pmPagePickConfirm: 'Подтвердить выбор',
+        pmPagePickCount: 'Выбрано страниц: {n}',
+        pmPageSourceInvalid: 'Укажите существующие страницы без пометок на удаление.',
         pmPageReplaceTarget: 'Какие страницы заменить в текущем документе',
         pmPagePick: 'Выбрать страницу в документе',
         pmPagePickHelp: 'Выберите вкладку, затем нажмите на страницу, перед которой нужно вставить перемещаемые страницы.',
@@ -10971,6 +10981,13 @@
         pmPageBefore: 'Before page number',
         pmPageSource: 'Take pages from document',
         pmPageSourceRange: 'Pages to take',
+        pmPageAll: 'All pages',
+        pmPageMoveSource: 'Source document',
+        pmPagePickMultiple: 'Select pages in the document',
+        pmPagePickMultipleHelp: 'Click the required pages, then confirm.',
+        pmPagePickConfirm: 'Confirm selection',
+        pmPagePickCount: 'Pages selected: {n}',
+        pmPageSourceInvalid: 'Enter existing pages that are not marked for deletion.',
         pmPageReplaceTarget: 'Pages to replace in the current document',
         pmPagePick: 'Pick a page in the document',
         pmPagePickHelp: 'Choose a tab, then click the page before which you want to insert the moved pages.',
@@ -11509,6 +11526,13 @@
         pmPageBefore: 'Antes de la página n.º',
         pmPageSource: 'Documento del que se tomarán las páginas',
         pmPageSourceRange: 'Páginas que se tomarán',
+        pmPageAll: 'Todas las páginas',
+        pmPageMoveSource: 'Documento de origen',
+        pmPagePickMultiple: 'Seleccionar páginas en el documento',
+        pmPagePickMultipleHelp: 'Haz clic en las páginas deseadas y confirma.',
+        pmPagePickConfirm: 'Confirmar selección',
+        pmPagePickCount: 'Páginas seleccionadas: {n}',
+        pmPageSourceInvalid: 'Indica páginas existentes sin marcas de eliminación.',
         pmPageReplaceTarget: 'Páginas que se reemplazarán en el documento actual',
         pmPagePick: 'Elegir una página del documento',
         pmPagePickHelp: 'Elige una pestaña y haz clic en la página antes de la que quieres insertar las páginas movidas.',
@@ -12114,6 +12138,13 @@
         pmPageBefore: '移到此页之前',
         pmPageSource: '从哪个文档获取页面',
         pmPageSourceRange: '要获取的页面',
+        pmPageAll: '所有页面',
+        pmPageMoveSource: '源文档',
+        pmPagePickMultiple: '在文档中选择页面',
+        pmPagePickMultipleHelp: '点击所需页面后确认。',
+        pmPagePickConfirm: '确认选择',
+        pmPagePickCount: '已选页数：{n}',
+        pmPageSourceInvalid: '请输入存在且未标记删除的页码。',
         pmPageReplaceTarget: '当前文档中要替换的页面',
         pmPagePick: '在文档中选择页面',
         pmPagePickHelp: '选择标签页，再点击要在其前面插入移动页面的页面。',
@@ -24325,14 +24356,16 @@
         : visible.flatMap((index, i) => selected.includes(index) ? [i + 1] : []).join(', ');
       const dialog = document.createElement('dialog');
       dialog.className = 'pm-page-order-dialog pm-modal-box pm-wm-box modal-overlay-active';
-      const textField = (id, label, value = '', placeholder = '1–3, 8') =>
-        `<label>${escapeHtml(t(label))}<input name="${id}" value="${escapeHtml(value)}" placeholder="${placeholder}" required></label>`;
+      const textField = (id, label, value = '', placeholder = '1–3, 8', required = true) =>
+        `<label>${escapeHtml(t(label))}<input name="${id}" value="${escapeHtml(value)}" placeholder="${placeholder}" ${required ? 'required' : ''}></label>`;
       dialog.innerHTML = `<form>
         <h3>${escapeHtml(t('pmPage' + action))}</h3>
-        ${action === 'Reverse' ? `<p class="pm-page-order-help">${escapeHtml(t('pmPageReverseHelp'))}</p>` : ''}
+        ${action === 'Reverse' ? `<p class="pm-page-order-help">${escapeHtml(t('pmPageReverseHelp'))}</p>
+          <label class="pm-page-order-all"><input type="radio" name="allPages" ${selected.length ? '' : 'checked'}> ${escapeHtml(t('pmPageAll'))}</label>` : ''}
         ${action === 'Move' ? `
           <fieldset>
             <legend>${escapeHtml(t('pmPageMoveFrom'))}</legend>
+            <label>${escapeHtml(t('pmPageMoveSource'))}<select name="moveSource"></select></label>
             ${textField('pages', 'pmPageNumbers', selectionText)}
           </fieldset>
           <fieldset>
@@ -24344,10 +24377,12 @@
             </div>
             <small data-position-help></small>
           </fieldset>` :
-          textField('pages', action === 'Replace' ? 'pmPageReplaceTarget' : 'pmPageNumbers', action === 'Select' ? '' : selectionText ||
-            (action === 'Reverse' && visible.length > 1 ? `1–${visible.length}` : ''))}
+          textField('pages', action === 'Replace' ? 'pmPageReplaceTarget' : 'pmPageNumbers', action === 'Select' ? '' : selectionText, '1–3, 8', action !== 'Reverse')}
         ${action === 'Replace' ? `<label>${escapeHtml(t('pmPageSource'))}<select name="source"></select></label>
-          ${textField('sourcePages', 'pmPageSourceRange', '', '1–3')}` : ''}
+          <div class="pm-page-order-position">
+            ${textField('sourcePages', 'pmPageSourceRange', '', '1–3')}
+            <button type="button" class="pm-wm-cancel" data-pick-source title="${escapeHtml(t('pmPagePickMultiple'))}" aria-label="${escapeHtml(t('pmPagePickMultiple'))}">⌖</button>
+          </div>` : ''}
         <p role="status"></p>
         <div class="pm-wm-actions">
           <button type="submit" class="pm-wm-ok">${escapeHtml(t('wmApply'))}</button>
@@ -24357,18 +24392,52 @@
       const dragging = ['Reverse', 'Move', 'Replace'].includes(action) ? pmMakePageOrderDialogDraggable(dialog) : null;
       const form = dialog.querySelector('form');
       const status = form.querySelector('[role="status"]');
-      const sources = [{ name: currentFileName, current: true }];
+      const sources = [{ id: originId, name: currentFileName, current: true }];
+      for (const tab of pmTabs) {
+        const snap = tab.docHistory?.[tab.docHistoryIndex];
+        if (tab.id !== originId && snap?.pdfBytes) sources.push({ id: tab.id, name: tab.fileName, snap, hidden: tab.deletedHidden });
+      }
+      const pagesField = form.elements.namedItem('pages');
+      const allPages = form.elements.namedItem('allPages');
+      if (allPages) {
+        pagesField.addEventListener('input', () => { allPages.checked = false; });
+        allPages.addEventListener('change', () => { if (allPages.checked) pagesField.value = ''; });
+      }
       if (action === 'Replace') {
-        for (const tab of pmTabs) {
-          const snap = tab.docHistory?.[tab.docHistoryIndex];
-          if (tab.id !== pmActiveId && snap?.pdfBytes) sources.push({ name: tab.fileName, snap, hidden: tab.deletedHidden });
-        }
         const sourceField = form.elements.namedItem('source');
+        const sourcePagesField = form.elements.namedItem('sourcePages');
         sources.forEach((source, i) => sourceField.add(new Option(source.name, i)));
         if (sources.length > 1) sourceField.value = '1';
+        sourceField.addEventListener('change', () => { sourcePagesField.value = ''; });
+        form.querySelector('[data-pick-source]').onclick = () => {
+          picking = true;
+          dialog.close();
+          pmPickPageOrderPages(originId, sources, (picked, restored) => {
+            picking = false;
+            if (!restored) { removeDialog(); return; }
+            target = pdfDoc;
+            if (picked) {
+              sourceField.value = String(sources.findIndex(source => source.id === picked.tabId));
+              sourcePagesField.value = picked.pages.join(', ');
+              clearPreview();
+            }
+            dialog.showModal();
+            dragging?.reposition();
+            sourcePagesField.focus();
+          }, { initialTabId: sources[Number(sourceField.value)].id, initialPages: sourcePagesField.value });
+        };
       }
       const destinations = [{ id: pmActiveId, name: currentFileName, visibleCount: visible.length }];
       if (action === 'Move') {
+        const moveSource = form.elements.namedItem('moveSource');
+        const sourceInputs = new Map([[originId, selectionText]]);
+        sources.forEach((source, i) => moveSource.add(new Option(source.name, i)));
+        moveSource.addEventListener('change', () => {
+          pagesField.value = sourceInputs.get(sources[Number(moveSource.value)].id) || '';
+        });
+        pagesField.addEventListener('input', () => {
+          sourceInputs.set(sources[Number(moveSource.value)].id, pagesField.value);
+        });
         for (const tab of pmTabs) {
           if (tab.id === pmActiveId) continue;
           const snap = tab.docHistory?.[tab.docHistoryIndex];
@@ -24391,7 +24460,7 @@
         form.querySelector('[data-pick-page]').onclick = () => {
           picking = true;
           dialog.close();
-          pmPickPageMoveDestination(originId, destinations, async (picked, restored) => {
+          pmPickPageOrderPages(originId, destinations, async (picked, restored) => {
             picking = false;
             if (!restored) { removeDialog(); return; }
             target = pdfDoc;
@@ -24423,9 +24492,15 @@
         e.preventDefault();
         if (pdfDoc !== target || isLoading) { dialog.close(); return; }
         const values = new FormData(form);
-        const indices = pmPageNumbers(values.get('pages'), visible);
+        const moveSource = action === 'Move' ? sources[Number(values.get('moveSource'))] : null;
+        const moveMarks = moveSource && !moveSource.current ? new Set(moveSource.snap.marked) : markedForDeletion;
+        const moveVisible = moveSource && !moveSource.current
+          ? Array.from({ length: moveSource.snap.pages.length }, (_, i) => i)
+            .filter(index => !moveSource.hidden || !moveMarks.has(index))
+          : visible;
+        const indices = allPages?.checked ? pageIndices : pmPageNumbers(values.get('pages'), moveVisible);
         const invalid = (key = 'pmPageInvalid', params) => { status.textContent = t(key, params); };
-        if (action === 'Move' && (!indices?.length || indices.some(index => markedForDeletion.has(index)))) {
+        if (action === 'Move' && (!indices?.length || indices.some(index => moveMarks.has(index)))) {
           invalid('pmPageMovePagesError');
           return;
         }
@@ -24457,7 +24532,10 @@
             const sourceHidden = source.current ? deletedPagesHidden : source.hidden;
             const sourcePages = sourceDoc.getPageIndices().filter(i => !sourceHidden || !sourceMarks.has(i));
             const replacements = pmPageNumbers(sourceText, sourcePages);
-            if (!pmPageRangeIsContiguous(replacements, sourceMarks)) { invalid(); return; }
+            if (!replacements?.length || replacements.some(index => sourceMarks.has(index))) {
+              invalid('pmPageSourceInvalid');
+              return;
+            }
             const start = indices[0];
             const order = pageIndices.slice(0, start).concat(replacements.map(() => null), pageIndices.slice(start + indices.length));
             pending = { order, replacement: { start, sourceDoc, indices: replacements } };
@@ -24480,9 +24558,28 @@
             invalid('pmPageMovePositionError', { max });
             return;
           }
-          if (destination.id !== pmActiveId) {
+          if (destination.id !== moveSource.id) {
             dialog.close();
-            await pmMovePagesToDocument(indices, destination.id, page);
+            await pmMovePagesToDocument(indices, destination.id, page, moveSource.id);
+            return;
+          }
+          if (!moveSource.current) {
+            dialog.close();
+            try {
+              await pmActivateTapped(moveSource.id);
+              if (!pdfDoc || pmActiveId !== moveSource.id) return;
+              const activeVisible = pdfDoc.getPageIndices().filter(index =>
+                !deletedPagesHidden || !markedForDeletion.has(index));
+              const activeIndices = pmPageNumbers(values.get('pages'), activeVisible);
+              if (!activeIndices?.length || activeIndices.some(index => markedForDeletion.has(index)) ||
+                  page > activeVisible.length + 1) throw new Error('Source pages changed');
+              const activeCount = pdfDoc.getPageCount();
+              const order = pmPlanPageOrder(activeCount, activeIndices, action, activeVisible[page - 1] ?? activeCount);
+              if (order.some((index, i) => index !== i)) await pmApplyPageOrder(pdfDoc, order, null, action);
+            } catch (error) {
+              console.error(error);
+              alert(t('alertMovePagesError'));
+            }
             return;
           }
           before = page === max ? count : visible[page - 1];
@@ -24496,14 +24593,36 @@
       dragging?.reposition();
     }
 
-    function pmPickPageMoveDestination(originId, destinations, onDone) {
+    function pmPickPageOrderPages(originId, destinations, onDone, options = null) {
       const banner = document.createElement('div');
       banner.className = 'pm-page-order-picker';
       banner.setAttribute('role', 'status');
-      banner.innerHTML = `<span>${escapeHtml(t('pmPagePickHelp'))}</span>
+      banner.innerHTML = `<span>${escapeHtml(t(options ? 'pmPagePickMultipleHelp' : 'pmPagePickHelp'))}</span>
+        ${options ? `<span data-pick-count aria-live="polite"></span>
+          <button type="button" class="pm-wm-ok" data-pick-confirm disabled>${escapeHtml(t('pmPagePickConfirm'))}</button>` : ''}
         <button type="button" class="pm-wm-cancel">${escapeHtml(t('wmCancel'))}</button>`;
       document.body.appendChild(banner);
       document.body.classList.add('pm-page-order-picking');
+
+      const chosen = new Set();
+      let chosenTab = options?.initialTabId;
+      const confirm = banner.querySelector('[data-pick-confirm]');
+      const visibleCards = container => [...container.querySelectorAll('.page[data-index]')]
+        .filter(page => page.style.display !== 'none');
+
+      function paintSelection() {
+        for (const card of document.querySelectorAll('.pm-page-order-picked')) {
+          card.classList.remove('pm-page-order-picked');
+        }
+        if (!options) return;
+        const container = pmPar.on && pmPar.panes.find(pane => pane.tabId === chosenTab)?.pages ||
+          (pmActiveId === chosenTab ? pagesContainer : null);
+        if (container) visibleCards(container).forEach((card, i) => {
+          card.classList.toggle('pm-page-order-picked', chosen.has(i + 1));
+        });
+        confirm.disabled = chosen.size === 0;
+        banner.querySelector('[data-pick-count]').textContent = t('pmPagePickCount', { n: chosen.size });
+      }
 
       let switching = false;
       let done = false;
@@ -24514,6 +24633,8 @@
         window.removeEventListener('mousedown', onPress, true);
         window.removeEventListener('click', onClick, true);
         window.removeEventListener('keydown', onKey, true);
+        chosen.clear();
+        paintSelection();
         banner.remove();
         document.body.classList.remove('pm-page-order-picking');
         try {
@@ -24535,7 +24656,12 @@
         event.stopImmediatePropagation();
         const node = event.target;
         if (banner.contains(node)) {
-          if (node.closest('button')) await finish(null);
+          const button = node.closest('button');
+          if (button && button === confirm && chosen.size) {
+            await finish({ tabId: chosenTab, pages: [...chosen].sort((a, b) => a - b) });
+          } else if (button && button !== confirm) {
+            await finish(null);
+          }
           return;
         }
         if (switching || isLoading) return;
@@ -24544,14 +24670,7 @@
         if (tab && tabBarEl?.contains(tab)) {
           const tabId = Number(tab.dataset.tabId);
           if (tabId === pmActiveId || !destinations.some(item => item.id === tabId)) return;
-          switching = true;
-          try {
-            await pmActivate(tabId);
-          } catch (error) {
-            console.error(error);
-          } finally {
-            switching = false;
-          }
+          await switchTab(tabId);
           return;
         }
 
@@ -24561,9 +24680,36 @@
         const container = pane ? pane.pages : pagesContainer;
         const tabId = pane ? pane.tabId : pmActiveId;
         if (!container.contains(card) || !destinations.some(item => item.id === tabId)) return;
-        const visibleCards = [...container.querySelectorAll('.page[data-index]')].filter(page => page.style.display !== 'none');
-        const page = visibleCards.indexOf(card) + 1;
-        if (page) await finish({ tabId, page });
+        const page = visibleCards(container).indexOf(card) + 1;
+        if (!page) return;
+        if (!options) {
+          await finish({ tabId, page });
+          return;
+        }
+        if (card.classList.contains('to-delete')) return;
+        if (tabId !== chosenTab) {
+          chosenTab = tabId;
+          chosen.clear();
+        }
+        if (chosen.has(page)) chosen.delete(page);
+        else chosen.add(page);
+        paintSelection();
+      }
+
+      async function switchTab(tabId) {
+        switching = true;
+        try {
+          if (pmActiveId !== tabId) await pmActivate(tabId);
+          if (options && chosenTab !== tabId) {
+            chosenTab = tabId;
+            chosen.clear();
+          }
+          paintSelection();
+        } catch (error) {
+          console.error(error);
+        } finally {
+          switching = false;
+        }
       }
 
       function onKey(event) {
@@ -24577,10 +24723,20 @@
       window.addEventListener('mousedown', onPress, true);
       window.addEventListener('click', onClick, true);
       window.addEventListener('keydown', onKey, true);
+      if (options) {
+        void switchTab(chosenTab).then(() => {
+          if (done || pmActiveId !== chosenTab) return;
+          const cards = visibleCards(pagesContainer);
+          const numbers = cards.map((_, i) => i + 1);
+          for (const page of pmPageNumbers(options.initialPages, numbers) || []) {
+            if (!cards[page - 1].classList.contains('to-delete')) chosen.add(page);
+          }
+          paintSelection();
+        });
+      }
     }
 
-    async function pmMovePagesToDocument(indices, destinationId, beforePage) {
-      const sourceId = pmActiveId;
+    async function pmMovePagesToDocument(indices, destinationId, beforePage, sourceId) {
       if (sourceId === destinationId || !pmTabs.some(tab => tab.id === destinationId)) return;
       pmPageTabDropInProgress = true;
       showLoading(t('loadingMovingPagesToTab'));
@@ -24588,6 +24744,9 @@
       try {
         if (historyPushTimer) { clearTimeout(historyPushTimer); historyPushTimer = null; }
         await historyCommitChain;
+        if (pmActiveId !== sourceId) await pmActivate(sourceId);
+        if (!pdfDoc || pmActiveId !== sourceId || indices.some(index =>
+          index >= pdfDoc.getPageCount() || markedForDeletion.has(index))) throw new Error('Source pages changed');
         await commitHistoryPushForce();
         sourceSnapshot = docHistory[docHistoryIndex];
         if (!sourceSnapshot) throw new Error('Missing source snapshot');
@@ -24690,8 +24849,11 @@
         let keepIndex = 0, insertIndex = 0;
         const pages = order.map(index => index == null ? inserted[insertIndex++] : kept[keepIndex++]);
         pages.forEach(page => next.addPage(page));
-        if (replacement) peRemapEditorMetaOnPageInsert(next, replacement.start, inserted.length,
-          replacement.sourceDoc, replacement.indices[0]);
+        if (replacement) {
+          const replacementOrder = [];
+          replacement.indices.forEach((index, i) => { replacementOrder[replacement.start + i] = index; });
+          peMigrateEditorMeta(replacement.sourceDoc, next, replacementOrder);
+        }
         peMigrateEditorMeta(target, next, order);
         await pmBookmarksMigrateOnReorder(target, next, order, pages);
         const marked = new Set();
