@@ -12726,7 +12726,7 @@
     // in (scrollContainer / pagesContainer at that moment) answers - and a press, a wheel turn or a right
     // click in the other one makes it the one being worked in first (pmParOnPaneEvent), so everything
     // that reads those two variables, i.e. the whole page area's code, works on the document under the mouse.
-    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollEcho: new WeakMap(), switching: false };
+    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollEcho: new WeakMap(), switching: false, displayTabId: null };
     (function pmParBuildPanes() {
       const addNative = EventTarget.prototype.addEventListener;
       const work = document.createElement('div');
@@ -38916,6 +38916,7 @@ async function pmActivateStandard(id, skipCapture, keepSelection) {
   const t = pmTabs.find(x => x.id === id);
   if (!t) return;
   pmSessionToGlobals(t, keepSelection);
+  pmRenderBar();
 
   historyPushSuspended = true;
   pdfDoc = null;  // We guarantee a complete rebuild (not a quick comparison)
@@ -38955,6 +38956,9 @@ async function pmActivate(id, skipCapture, keepSelection) {
     if (!skipCapture && pmActiveId != null && pmActiveId !== id) pmCaptureActive();
     skipCapture = true;
     pmParTeardown();
+    // The left pane may still contain the previous pair's cards. Remove
+    // them before waiting for the ordinary tab's snapshot to load.
+    pagesContainer.replaceChildren();
   }
   await pmActivateStandard(id, skipCapture, keepSelection);
 }
@@ -39104,7 +39108,7 @@ function pmParSwapWhenIdle(id) {
 
 // A press, a wheel turn or a right click in the pane that is not being worked in.
 function pmParOnPaneEvent(e) {
-  if (!pmPar.on || pmPar.pick || isLoading) return;
+  if (!pmPar.on || pmPar.pick || pmPar.switching || isLoading) return;
   const pane = pmPar.panes.find(q => q.scroll === e.currentTarget);
   if (!pane || pane.scroll === scrollContainer || pane.tabId == null || !pane.bag) return;
   if (pmParHistoryBusy()) {
@@ -39304,10 +39308,21 @@ async function pmParShow(a, b, activeTab) {
   pl.scroll.style.order = ''; pr.scroll.style.order = '';
   pmParBuildChrome();
   const first = active === left ? pr : pl, second = active === left ? pl : pr;
-  await pmParFillPane(first);
-  first.bag = pmParStashBag();
-  await pmParFillPane(second);
-  pmParRefreshHeads();
+  for (const pane of pmPar.panes) pane.pages.replaceChildren();
+  pmPar.switching = true;
+  pmPar.displayTabId = active.id;
+  try {
+    pmRenderBar();
+    pmParRefreshHeads();
+    await pmParFillPane(first);
+    first.bag = pmParStashBag();
+    await pmParFillPane(second);
+  } finally {
+    pmPar.switching = false;
+    pmPar.displayTabId = null;
+    pmRenderBar();
+    pmParRefreshHeads();
+  }
 }
 
 // The layout of one page area again; the pages that are in the left pane are the next tab's to replace.
@@ -41174,6 +41189,7 @@ function pmRenderBar() {
   pmParNormalizePairs();
   const w = pmComputeWidth(pmTabs.length, pmAvailWidth());
   const tabNoNameLabel = t('tabNoName');
+  const displayedTabId = pmPar.displayTabId ?? pmActiveId;
   // (touch: no tooltip - holding the cross would show it along with the tab's menu)
   const tabCloseTitle = isTouchDevice ? '' : ' title="' + escapeHtml(t('tabCloseTitle')) + '"';
   pmTabs.forEach((tab, tabIdx) => {
@@ -41182,9 +41198,9 @@ function pmRenderBar() {
     // The two tabs of a parallel view look like one: [name | name], the cross at the end.
     const mate = tab.pairId != null ? pmTabs.find(x => x.id === tab.pairId) : null;
     const pairSide = mate ? (pmTabs.indexOf(mate) > tabIdx ? 'l' : 'r') : null;
-    const pairActive = !!mate && (tab.id === pmActiveId || mate.id === pmActiveId);
-    el.className = 'pm-tab' + ((tab.id === pmActiveId || pairActive) ? ' active' : '') + (sel ? ' pm-tab-selected' : '') +
-      (pairSide ? ' pm-tab-pair-' + pairSide : '') + (pairActive && tab.id === pmActiveId ? ' pm-tab-half-focus' : '');
+    const pairActive = !!mate && (tab.id === displayedTabId || mate.id === displayedTabId);
+    el.className = 'pm-tab' + ((tab.id === displayedTabId || pairActive) ? ' active' : '') + (sel ? ' pm-tab-selected' : '') +
+      (pairSide ? ' pm-tab-pair-' + pairSide : '') + (pairActive && tab.id === displayedTabId ? ' pm-tab-half-focus' : '');
     // (touch: the active tab is a little wider - its close cross takes room)
     el.style.width = (pairSide ? Math.round(w * PM_PAIR_WIDTH_K / 2) : (isTouchDevice && tab.id === pmActiveId ? Math.max(w, PM_TOUCH_TAB_MIN_W + 32) : w)) + 'px';
     el.title = mate ? ((pairSide === 'l' ? tab : mate).fileName || '') + ' | ' + ((pairSide === 'l' ? mate : tab).fileName || '') : (tab.fileName || '');
