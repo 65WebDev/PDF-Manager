@@ -651,6 +651,10 @@
     }
     .pm-par-swap:hover { opacity: 1; background: #3498db; color: #fff; border-color: #3498db; }
     .pm-par-swap svg { display: block; pointer-events: none; }
+    body.pm-par-on:not(.pm-par-picking) .pm-par-scroll-lock { top: calc(50% - 32px); opacity: 1; }
+    body.pm-par-on:not(.pm-par-picking) .pm-par-scroll-lock[aria-pressed="true"] {
+      background: #3498db; color: #fff; border-color: #3498db;
+    }
     /* Asking for the tab of the right area: the screen goes dark, the right half says so. */
     .pm-par-pick { display: none; }
     body.pm-par-picking .pm-par-pick {
@@ -9139,6 +9143,7 @@
     <button type="button" data-action="close-others" data-i18n="tabCloseOthers">Закрыть другие вкладки</button>
     <button type="button" data-action="close-right" data-i18n="tabCloseRight">Закрыть вкладки справа</button>
     <button type="button" data-action="rename" data-i18n="tabRename">Переименовать</button>
+    <button type="button" data-action="merge-tabs" data-i18n="tabMerge" data-i18n-title="tabMergeTip" title="Объединить выбранные вкладки в один документ в новой вкладке">Объединить</button>
     <button type="button" data-action="parallel" data-i18n="parView">Параллельный просмотр</button>
     <button type="button" data-action="split" data-i18n="parSplit" hidden>Раздельный просмотр</button>
   </div>
@@ -10577,6 +10582,14 @@
         imgSaveCancel: 'Отмена',
         mergeOrderTitle: 'Порядок объединения файлов',
         mergeDuplexMode: 'Собрать двусторонний скан',
+        tabMerge: 'Объединить',
+        tabMergeTip: 'Объединить выбранные вкладки в один документ в новой вкладке',
+        tabMergeKeep: 'Оставить выбранные вкладки открытыми',
+        tabMergeKeepTip: 'После объединения выбранные вкладки не закрываются',
+        parScrollLockOn: 'Связать прокрутку обоих документов',
+        parScrollLockOff: 'Отключить связанную прокрутку',
+        mergeDuplexTip: 'Чередует страницы двух файлов: лицевые и оборотные стороны листов.',
+        tabMergeEmpty: 'В выбранных вкладках нет страниц для объединения.',
         mergeDuplexReverse: 'Обороты в обратном порядке',
         mergeDuplexFront: 'Лицевые стороны',
         mergeDuplexBack: 'Оборотные стороны',
@@ -11115,6 +11128,14 @@
         imgSaveCancel: 'Cancel',
         mergeOrderTitle: 'File merge order',
         mergeDuplexMode: 'Assemble duplex scan',
+        tabMerge: 'Merge',
+        tabMergeTip: 'Merge the selected tabs into one document in a new tab',
+        tabMergeKeep: 'Keep selected tabs open',
+        tabMergeKeepTip: 'The selected tabs stay open after merging',
+        parScrollLockOn: 'Link scrolling in both documents',
+        parScrollLockOff: 'Unlink scrolling',
+        mergeDuplexTip: 'Alternate pages from two files: the fronts and backs of the sheets.',
+        tabMergeEmpty: 'The selected tabs have no pages to merge.',
         mergeDuplexReverse: 'Reverse back sides',
         mergeDuplexFront: 'Front sides',
         mergeDuplexBack: 'Back sides',
@@ -11653,6 +11674,14 @@
         imgSaveCancel: 'Cancelar',
         mergeOrderTitle: 'Orden de combinación de archivos',
         mergeDuplexMode: 'Combinar escaneo a doble cara',
+        tabMerge: 'Combinar',
+        tabMergeTip: 'Combinar las pestañas seleccionadas en un documento en una pestaña nueva',
+        tabMergeKeep: 'Mantener abiertas las pestañas seleccionadas',
+        tabMergeKeepTip: 'Las pestañas seleccionadas permanecen abiertas después de combinar',
+        parScrollLockOn: 'Vincular el desplazamiento de ambos documentos',
+        parScrollLockOff: 'Desvincular el desplazamiento',
+        mergeDuplexTip: 'Alterna las páginas de dos archivos: anversos y reversos de las hojas.',
+        tabMergeEmpty: 'Las pestañas seleccionadas no tienen páginas para combinar.',
         mergeDuplexReverse: 'Invertir reversos',
         mergeDuplexFront: 'Anversos',
         mergeDuplexBack: 'Reversos',
@@ -12258,6 +12287,14 @@
         imgSaveCancel: '取消',
         mergeOrderTitle: '文件合并顺序',
         mergeDuplexMode: '合并双面扫描',
+        tabMerge: '合并',
+        tabMergeTip: '将选中的标签页合并为一个文档，并在新标签页中打开',
+        tabMergeKeep: '保留选中的标签页',
+        tabMergeKeepTip: '合并后不关闭选中的标签页',
+        parScrollLockOn: '同步滚动两个文档',
+        parScrollLockOff: '取消同步滚动',
+        mergeDuplexTip: '交替合并两个文件中的纸张正面和背面。',
+        tabMergeEmpty: '所选标签页中没有可合并的页面。',
         mergeDuplexReverse: '反转背面页序',
         mergeDuplexFront: '正面',
         mergeDuplexBack: '背面',
@@ -12665,7 +12702,7 @@
     // in (scrollContainer / pagesContainer at that moment) answers - and a press, a wheel turn or a right
     // click in the other one makes it the one being worked in first (pmParOnPaneEvent), so everything
     // that reads those two variables, i.e. the whole page area's code, works on the document under the mouse.
-    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, switching: false };
+    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollEcho: new WeakMap(), switching: false };
     (function pmParBuildPanes() {
       const addNative = EventTarget.prototype.addEventListener;
       const work = document.createElement('div');
@@ -35224,7 +35261,7 @@
     }
 
     // Modal window for selecting file order
-    async function showMergeOrderModal(files, onConfirm, allowDuplex = false) {
+    async function showMergeOrderModal(files, onConfirm, allowDuplex = false, fromTabs = false) {
       const modal = document.createElement('div');
       modal.className = 'modal-overlay-active';
       modal.style.cssText = `
@@ -35248,12 +35285,15 @@
         <div id="fileList" style="max-height: 320px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px;"></div>
         ${allowDuplex ? `
           <div id="pmMergeDuplex" hidden style="margin-bottom: 16px;">
-            <label><input id="pmMergeDuplexMode" type="checkbox"> ${escapeHtml(t('mergeDuplexMode'))}</label>
+            <label title="${escapeHtml(t('mergeDuplexTip'))}"><input id="pmMergeDuplexMode" type="checkbox"> ${escapeHtml(t('mergeDuplexMode'))}</label>
             <div id="pmMergeDuplexDetails" hidden style="margin-top: 8px;">
               <label><input id="pmMergeDuplexReverse" type="checkbox"> ${escapeHtml(t('mergeDuplexReverse'))}</label>
               <p id="pmMergeDuplexPreview" aria-live="polite" style="margin: 8px 0 0;"></p>
             </div>
           </div>` : ''}
+        ${fromTabs ? `<label title="${escapeHtml(t('tabMergeKeepTip'))}" style="display:block;margin-bottom:16px;">
+          <input id="pmMergeKeepTabs" type="checkbox"> ${escapeHtml(t('tabMergeKeep'))}
+        </label>` : ''}
         <div style="display: flex; gap: 12px; justify-content: flex-end;">
           <button id="cancelBtn" style="padding: 10px 20px; border-radius: 6px; border: 1px solid #ccc; background: white; cursor: pointer;">${escapeHtml(t('mergeOrderCancel'))}</button>
           <button id="confirmBtn" style="padding: 10px 24px; border-radius: 6px; border: none; background: #27ae60; color: white; cursor: pointer; font-weight: bold;">${escapeHtml(t('mergeOrderConfirm'))}</button>
@@ -35310,7 +35350,9 @@
       // a time made N large files take N times as long as the slowest one
       // for no reason, on top of the modal already sitting blank until this
       // finishes.
-      const fileData = await Promise.all(files.map(buildMergeFileEntry));
+      const fileData = fromTabs
+        ? files.map(file => ({ file, pageCount: file.pageCount }))
+        : await Promise.all(files.map(buildMergeFileEntry));
 
       let currentOrder = [...fileData]; // Now we store objects with metadata
       let mergeDragFromIndex = null; // index of the dragged string - needed to
@@ -35410,7 +35452,7 @@
             currentOrder.splice(index, 1);
             renderList();
           });
-          row.appendChild(removeBtn);
+          if (!fromTabs) row.appendChild(removeBtn);
 
           // Pointer reorder: press + move past threshold → blue insert line, release → move.
           row.addEventListener('pointerdown', (e) => {
@@ -35602,6 +35644,7 @@
       }
 
       async function insertOsFilesAt(insertIndex, fileList) {
+        if (fromTabs) return;
         const dropped = (typeof filterSupportedDroppedFiles === 'function')
           ? filterSupportedDroppedFiles(fileList)
           : Array.from(fileList || []);
@@ -35729,6 +35772,7 @@
       try {
         window.__pmMergeOrderOsTarget = {
           pointOverList: function (x, y) {
+            if (fromTabs) return false;
             const r = listContainer.getBoundingClientRect();
             return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
           },
@@ -35788,8 +35832,9 @@
         if (confirmBtn.disabled) return;
         const orderedFiles = currentOrder.map(item => item.file);
         const duplex = duplexMode?.checked ? { reverse: duplexReverse.checked } : null;
+        const keepTabs = !!content.querySelector('#pmMergeKeepTabs')?.checked;
         closeMergeOrderModal();
-        onConfirm(orderedFiles, duplex);
+        onConfirm(orderedFiles, duplex, keepTabs);
       };
 
       modal.onclick = (e) => {
@@ -38622,6 +38667,10 @@ function pmCaptureActive() {
     t.sourceHandle = sourceFileHandle;
   }
   t.sourceNativePath = sourceNativePath;
+  if (t.newDocEmpty && pdfDoc?.getPageCount() > 0) {
+    t.newDocEmpty = false;
+    pmUnsavedNewDoc = true;
+  }
   t.dirty = documentDirty; t.docHistory = docHistory; t.docHistoryIndex = docHistoryIndex;
   t.scale = currentScale; t.autoScale = autoScaleEnabled; t.scaleLocked = scaleUserLocked;
   t.mobileMin = mobileMinScale; t.multiSel = multiSelectMode;
@@ -38755,7 +38804,20 @@ async function pmActivateTapped(id) {
     while (pmTappedNextId != null) {
       const next = pmTappedNextId;
       pmTappedNextId = null;
-      if (next !== pmActiveId && pmTabs.some(x => x.id === next) && !isLoading) await pmActivate(next);
+      if (next !== pmActiveId && pmTabs.some(x => x.id === next) && !isLoading) {
+        if (pdfDoc?.getPageCount() > 0 && !docHistory[docHistoryIndex]?.pdfBytes) {
+          showLoading(t('loadingPages'));
+          try {
+            clearTimeout(historyPushTimer);
+            historyPushTimer = null;
+            await historyCommitChain;
+            await commitHistoryPushForce();
+          } finally {
+            hideLoading();
+          }
+        }
+        await pmActivate(next);
+      }
     }
   } finally {
     pmTappedSwitching = false;
@@ -38886,6 +38948,7 @@ function pmParOnPaneEvent(e) {
 (function pmParListenOnPanes() {
   const addNative = EventTarget.prototype.addEventListener;
   for (const pane of pmPar.panes) {
+    addNative.call(pane.scroll, 'scroll', () => pmParSyncScroll(pane), { passive: true });
     ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'focusin'].forEach(type => {
       addNative.call(pane.scroll, type, pmParOnPaneEvent, { capture: true, passive: true });
     });
@@ -38896,6 +38959,35 @@ function pmParOnPaneEvent(e) {
 function pmParCrossIcon() {
   return '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 }
+function pmParSyncScroll(pane) {
+  if (!pmPar.on || pmPar.pick || !pmPar.scrollLocked || isLoading) return;
+  const from = pane.scroll;
+  const expected = pmPar.scrollEcho.get(from);
+  pmPar.scrollEcho.delete(from);
+  if (expected != null && Math.abs(from.scrollTop - expected) < 1) return;
+  const other = pmPar.panes.find(item => item !== pane);
+  if (pane.tabId == null || other?.tabId == null) return;
+  const to = other.scroll;
+  const range = from.scrollHeight - from.clientHeight;
+  const otherRange = to.scrollHeight - to.clientHeight;
+  if (range <= 0 || otherRange <= 0) return;
+  const position = Math.min(1, Math.max(0, from.scrollTop / range)) * otherRange;
+  if (Math.abs(to.scrollTop - position) < 1) return;
+  to.scrollTop = position;
+  pmPar.scrollEcho.set(to, to.scrollTop);
+}
+
+function pmParUpdateScrollLock() {
+  const button = pmPar.lockEl;
+  if (!button) return;
+  const locked = pmPar.scrollLocked;
+  button.title = t(locked ? 'parScrollLockOff' : 'parScrollLockOn');
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-pressed', String(locked));
+  const shackle = locked ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 8 0';
+  button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="' + shackle + '"/></svg>';
+}
+
 function pmParBuildChrome() {
   if (pmPar.dividerEl) return;
   const mkHead = (pane) => {
@@ -38932,8 +39024,25 @@ function pmParBuildChrome() {
   pick.innerHTML = '<div class="pm-par-pick-msg"><span></span><small></small></div>';
   pick.querySelector('span').textContent = t('parPickRight');
   pick.querySelector('small').textContent = t('parPickCancel');
+  const lock = document.createElement('button');
+  lock.type = 'button';
+  lock.className = 'pm-par-swap pm-par-scroll-lock';
+  pmPar.lockEl = lock;
+  pmParUpdateScrollLock();
+  lock.addEventListener('mousedown', e => e.stopPropagation());
+  lock.addEventListener('click', e => {
+    e.stopPropagation();
+    pmPar.scrollLocked = !pmPar.scrollLocked;
+    pmPar.scrollEcho = new WeakMap();
+    pmParUpdateScrollLock();
+    if (pmPar.scrollLocked) {
+      const current = pmParCurrentPane();
+      if (current) pmParSyncScroll(current);
+    }
+  });
   pmPar.work.appendChild(div);
   pmPar.work.appendChild(swap);
+  pmPar.work.appendChild(lock);
   pmPar.work.appendChild(pick);
   pmPar.dividerEl = div; pmPar.swapEl = swap; pmPar.pickEl = pick;
   document.addEventListener('mousemove', pmParSwapProximity, true);
@@ -38957,7 +39066,9 @@ function pmParRemoveChrome() {
   document.removeEventListener('mousemove', pmParSwapProximity, true);
   document.documentElement.removeEventListener('mouseleave', pmParSwapProximityReset);
   pmPar.panes.forEach(q => { if (q.head) { q.head.remove(); q.head = null; } });
-  ['dividerEl', 'swapEl', 'pickEl'].forEach(k => { if (pmPar[k]) { pmPar[k].remove(); pmPar[k] = null; } });
+  pmPar.scrollLocked = false;
+  pmPar.scrollEcho = new WeakMap();
+  ['dividerEl', 'swapEl', 'lockEl', 'pickEl'].forEach(k => { if (pmPar[k]) { pmPar[k].remove(); pmPar[k] = null; } });
 }
 // Each title bar: the document's name (with the star of an unsaved one) and how many pages it has.
 function pmParRefreshHeads() {
@@ -39101,16 +39212,36 @@ function pmParSwapSides() {
 }
 
 // ── the menu item: one tab selected asks for the other, two selected are shown at once ──
+function pmTabHasPages(tab) {
+  if (!tab) return false;
+  if (tab.id === pmActiveId) return (pdfDoc?.getPageCount() || 0) > 0;
+  return !!tab.docHistory?.[tab.docHistoryIndex]?.pdfBytes?.length;
+}
+
 function pmParCanStart(ids) {
   if (isTouchDevice || !pmTabsEnabled() || isLoading) return false;
   if (ids.length < 1 || ids.length > 2 || pmTabs.length < 2) return false;
   return ids.every(id => {
     const tab = pmTabs.find(x => x.id === id);
-    return tab && tab.pairId == null && !tab.newDocEmpty;
+    return pmTabHasPages(tab) && tab.pairId == null;
   });
 }
 async function pmParStart(ids) {
   if (!pmParCanStart(ids)) return;
+  if (ids.includes(pmActiveId)) {
+    const activeTab = pmTabs.find(tab => tab.id === pmActiveId);
+    if (historyPushTimer || pmHistInflight || !activeTab.docHistory[activeTab.docHistoryIndex]?.pdfBytes) {
+      showLoading(t('loadingPages'));
+      try {
+        clearTimeout(historyPushTimer);
+        historyPushTimer = null;
+        await historyCommitChain;
+        await commitHistoryPushForce();
+      } finally {
+        hideLoading();
+      }
+    }
+  }
   if (ids.length === 2) {
     const tabs = ids.map(id => pmTabs.find(x => x.id === id));
     const { left, right } = pmParLink(tabs[0], tabs[1]);
@@ -39157,7 +39288,7 @@ async function pmParPickChoose(id) {
   const lt = pk ? pmTabs.find(x => x.id === pk.leftId) : null;
   if (!pk || !rt || !lt) return;
   if (rt.id === lt.id) { pmParCancelPick(); return; }
-  if (rt.pairId != null || rt.newDocEmpty) return;
+  if (rt.pairId != null || !pmTabHasPages(rt)) return;
   pmPar.pick = null;
   document.body.classList.remove('pm-par-picking');
   pmParLink(lt, rt);
@@ -40024,6 +40155,125 @@ function pmCloseTabMenu() {
   pmTabMenuTabId = null;
 }
 
+async function pmOpenMergeTabs(ids) {
+  if (ids.length < 2 || isLoading) return;
+  const tabs = ids.map(id => pmTabs.find(tab => tab.id === id));
+  if (tabs.some(tab => !tab)) return;
+  const entries = tabs.map(tab => {
+    const snap = tab.docHistory?.[tab.docHistoryIndex];
+    const pageCount = tab.id === pmActiveId
+      ? (pdfDoc?.getPageCount() || 0) - markedForDeletion.size
+      : (snap?.pages?.length || 0) - (snap?.marked?.length || 0);
+    return { id: tab.id, name: tab.fileName || t('tabNoName'), pageCount };
+  });
+  await showMergeOrderModal(entries, pmMergeTabs, true, true);
+}
+
+function pmAppendMergedTabOutline(nodes, indexMap, destination) {
+  for (const node of nodes) {
+    const children = [];
+    pmAppendMergedTabOutline(node.children, indexMap, children);
+    const pageIndex = indexMap.get(node.pageIndex) ?? null;
+    if (pageIndex != null || children.length) destination.push({ ...node, pageIndex, children });
+  }
+}
+
+async function pmMergeTabs(entries, duplex, keepTabs) {
+  if (isLoading || entries.length < 2) return;
+  if (keepTabs && !pmCanAddTab()) { pmAlertNoRoomForTab(); return; }
+  const ids = new Set(entries.map(entry => entry.id));
+  const previousId = pmActiveId;
+  let resultTab = null;
+  let completed = false;
+  showLoading(t('mergingFilesProgress', { count: entries.length }));
+  try {
+    const hadPendingHistory = !!historyPushTimer;
+    clearTimeout(historyPushTimer);
+    historyPushTimer = null;
+    await historyCommitChain;
+    if (pdfDoc && (hadPendingHistory || ids.has(pmActiveId))) await commitHistoryPushForce();
+    pmCaptureActive();
+
+    const merged = await PDFLib.PDFDocument.create();
+    const sources = [];
+    for (const entry of entries) {
+      const tab = pmTabs.find(item => item.id === entry.id);
+      if (!tab) return;
+      const snap = tab.docHistory?.[tab.docHistoryIndex];
+      if (!snap?.pdfBytes) {
+        sources.push({ indices: [], copied: [], indexMap: new Map(), order: [] });
+        continue;
+      }
+      const source = await PDFLib.PDFDocument.load(snap.pdfBytes.slice());
+      peStripEditorOverlaysInDoc(source);
+      const marked = new Set(snap.marked);
+      const indices = source.getPageIndices().filter(index => !marked.has(index));
+      const copied = indices.length ? await merged.copyPages(source, indices) : [];
+      sources.push({ source, indices, copied, indexMap: new Map(), order: [] });
+    }
+
+    const order = duplex
+      ? pmDuplexPageOrder(sources[0].indices.length, sources[1].indices.length, duplex.reverse)
+      : sources.flatMap(({ indices }, source) => indices.map((_, index) => [source, index]));
+    if (!order?.length) {
+      alert(t(duplex && !order ? 'mergeDuplexCount' : 'tabMergeEmpty'));
+      return;
+    }
+    order.forEach(([sourceIndex, index], newIndex) => {
+      const input = sources[sourceIndex];
+      merged.addPage(input.copied[index]);
+      input.indexMap.set(input.indices[index], newIndex);
+      input.order[newIndex] = input.indices[index];
+    });
+    const outlines = [];
+    for (const { source, indexMap, order } of sources) {
+      if (!order.length) continue;
+      peMigrateEditorMeta(source, merged, order);
+      pmAppendMergedTabOutline(await pmResolveOutlineWithUnderline(source), indexMap, outlines);
+    }
+    if (outlines.length) pmWriteOutlineTree(merged, outlines);
+    const pdfBytes = await merged.save();
+    const insertAt = pmTabs.findIndex(tab => ids.has(tab.id));
+    if (insertAt < 0) return;
+
+    resultTab = pmNewSession();
+    resultTab.fileName = t('mergedFileNameDefault');
+    resultTab.dirty = true;
+    resultTab.unsavedNewDoc = true;
+    resultTab.docHistory = [{ pdfBytes, marked: [], pages: [], selected: [], lastSel: null }];
+    resultTab.docHistoryIndex = 0;
+    pmTabs.splice(keepTabs ? pmTabs.length : insertAt, 0, resultTab);
+    await pmActivate(resultTab.id, true);
+    if (!pdfDoc || pagesContainer.querySelectorAll('.page').length !== order.length) {
+      throw new Error('Merged document could not be displayed');
+    }
+    pmCaptureActive();
+
+    if (!keepTabs) {
+      pmTabs = pmTabs.filter(tab => !ids.has(tab.id));
+      for (const tab of pmTabs) if (ids.has(tab.pairId)) tab.pairId = null;
+      for (const id of ids) pmClearRecoverySnapshot('tab:' + id).catch(() => {});
+    }
+    completed = true;
+    pmClearTabSelection();
+    pmScheduleRecoverySnapshot();
+  } catch (error) {
+    console.error(error);
+    alert(t('alertMergeError'));
+  } finally {
+    try {
+      if (resultTab && !completed) {
+        pmTabs = pmTabs.filter(tab => tab !== resultTab);
+        if (pmTabs.some(tab => tab.id === previousId)) await pmActivate(previousId, true);
+      }
+    } finally {
+      hideLoading();
+      pmRenderBar();
+      pmSyncLayout();
+    }
+  }
+}
+
 function pmOpenTabMenu(clientX, clientY, tabId) {
   if (!pmTabsEnabled()) return;
   const menu = document.getElementById('pmTabMenu');
@@ -40058,6 +40308,7 @@ function pmOpenTabMenu(clientX, clientY, tabId) {
   // One name at a time: with several tabs selected it would be unclear which.
   const renameBtn = menu.querySelector('[data-action="rename"]');
   if (renameBtn) renameBtn.disabled = selCount > 1;
+  menu.querySelector('[data-action="merge-tabs"]').disabled = selCount < 2 || isLoading;
   // On a merged tab the menu offers to split it; elsewhere, to start a parallel view.
   const parBtn = menu.querySelector('[data-action="parallel"]');
   const splitBtn = menu.querySelector('[data-action="split"]');
@@ -40238,6 +40489,7 @@ function pmShowTabHoldMenu(el, tabId) {
     else if (action === 'close-others') await pmCloseTabsExceptSelected();
     else if (action === 'close-right') await pmCloseTabsToRight(tabId);
     else if (action === 'rename') pmStartTabRename(tabId);
+    else if (action === 'merge-tabs') await pmOpenMergeTabs(pmGetSelectedTabIds());
     else if (action === 'parallel') await pmParStart(pmGetSelectedTabIds());
     else if (action === 'split') await pmParSplit(tabId);
   });
