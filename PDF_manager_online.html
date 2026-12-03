@@ -12726,7 +12726,7 @@
     // in (scrollContainer / pagesContainer at that moment) answers - and a press, a wheel turn or a right
     // click in the other one makes it the one being worked in first (pmParOnPaneEvent), so everything
     // that reads those two variables, i.e. the whole page area's code, works on the document under the mouse.
-    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollEcho: new WeakMap(), switching: false, displayTabId: null };
+    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollPositions: new WeakMap(), switching: false, displayTabId: null };
     (function pmParBuildPanes() {
       const addNative = EventTarget.prototype.addEventListener;
       const work = document.createElement('div');
@@ -39134,21 +39134,24 @@ function pmParCrossIcon() {
   return '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 }
 function pmParSyncScroll(pane) {
-  if (!pmPar.on || pmPar.pick || !pmPar.scrollLocked || isLoading) return;
+  if (!pmPar.on || pmPar.pick || !pmPar.scrollLocked) return;
   const from = pane.scroll;
-  const expected = pmPar.scrollEcho.get(from);
-  pmPar.scrollEcho.delete(from);
-  if (expected != null && Math.abs(from.scrollTop - expected) < 1) return;
+  const current = from.scrollTop;
+  const previous = pmPar.scrollPositions.get(from) ?? current;
+  pmPar.scrollPositions.set(from, current);
+  const delta = current - previous;
+  if (!delta || isLoading) return;
+
   const other = pmPar.panes.find(item => item !== pane);
   if (pane.tabId == null || other?.tabId == null) return;
   const to = other.scroll;
-  const range = from.scrollHeight - from.clientHeight;
-  const otherRange = to.scrollHeight - to.clientHeight;
-  if (range <= 0 || otherRange <= 0) return;
-  const position = Math.min(1, Math.max(0, from.scrollTop / range)) * otherRange;
-  if (Math.abs(to.scrollTop - position) < 1) return;
-  to.scrollTop = position;
-  pmPar.scrollEcho.set(to, to.scrollTop);
+  const limit = Math.max(0, to.scrollHeight - to.clientHeight);
+  const next = Math.max(0, Math.min(to.scrollTop + delta, limit));
+  if (next === to.scrollTop) return;
+  to.scrollTop = next;
+  // Record the actual position so the scroll event caused by this write
+  // has zero delta and cannot move the first pane again.
+  pmPar.scrollPositions.set(to, to.scrollTop);
 }
 
 function pmParUpdateScrollLock() {
@@ -39207,12 +39210,8 @@ function pmParBuildChrome() {
   lock.addEventListener('click', e => {
     e.stopPropagation();
     pmPar.scrollLocked = !pmPar.scrollLocked;
-    pmPar.scrollEcho = new WeakMap();
+    pmPar.scrollPositions = new WeakMap(pmPar.panes.map(pane => [pane.scroll, pane.scroll.scrollTop]));
     pmParUpdateScrollLock();
-    if (pmPar.scrollLocked) {
-      const current = pmParCurrentPane();
-      if (current) pmParSyncScroll(current);
-    }
   });
   pmPar.work.appendChild(div);
   pmPar.work.appendChild(swap);
@@ -39241,7 +39240,7 @@ function pmParRemoveChrome() {
   document.documentElement.removeEventListener('mouseleave', pmParSwapProximityReset);
   pmPar.panes.forEach(q => { if (q.head) { q.head.remove(); q.head = null; } });
   pmPar.scrollLocked = false;
-  pmPar.scrollEcho = new WeakMap();
+  pmPar.scrollPositions = new WeakMap();
   ['dividerEl', 'swapEl', 'lockEl', 'pickEl'].forEach(k => { if (pmPar[k]) { pmPar[k].remove(); pmPar[k] = null; } });
 }
 // Each title bar: the document's name (with the star of an unsaved one) and how many pages it has.
