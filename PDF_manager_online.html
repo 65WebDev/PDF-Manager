@@ -12642,13 +12642,6 @@
       return pmLiteModeFor(n) ? 1 : PM_THUMBNAIL_DPR;
     }
     const LAZY_THUMB_CONCURRENCY = 6;
-    // How many thumbnails the loading overlay waits for before handing the
-    // editor over. Was 4: on a scanned book each one is a full-page image
-    // decode, so the user waited on four of them; the rest were going to
-    // fill in on their own anyway. The first page is enough to show the
-    // document is there.
-    const LAZY_THUMB_INITIAL_WAIT = 1;
-    const LAZY_THUMB_INITIAL_MARGIN = 120;
     const LAZY_THUMB_ROOT_MARGIN = '500px';
     const JPEG_ESTIMATE_FULL_MAX_PAGES = 20;
     const PDF_BASE_DPI = 72;
@@ -12733,7 +12726,7 @@
     // in (scrollContainer / pagesContainer at that moment) answers - and a press, a wheel turn or a right
     // click in the other one makes it the one being worked in first (pmParOnPaneEvent), so everything
     // that reads those two variables, i.e. the whole page area's code, works on the document under the mouse.
-    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollPositions: new WeakMap(), switching: false };
+    const pmPar = { on: false, pick: null, panes: [], work: null, swapEl: null, pickEl: null, dividerEl: null, lockEl: null, scrollLocked: false, scrollPositions: new WeakMap(), switching: false, displayTabId: null };
     (function pmParBuildPanes() {
       const addNative = EventTarget.prototype.addEventListener;
       const work = document.createElement('div');
@@ -15168,7 +15161,7 @@
     //such sheets remained white forever, because... the lazy pipeline was destroyed.
     //We raise it again on top of the already collected cards: empty sheets
     //are completed when they enter the visible area.
-    async function setupLazyForExistingShells(pdfBytes) {
+    async function setupLazyForExistingShells(pdfBytes, waitForPreviews = true) {
       if (!pdfBytes) return;
       let hasMissing = false;
       pagesContainer.querySelectorAll('.page img').forEach(img => {
@@ -15210,13 +15203,15 @@
         if (!Number.isNaN(idx) && !lazyThumbLoaded.has(idx)) lazyThumbObserver.observe(div);
       });
 
-      await loadInitialVisibleThumbnails(operationId, lazyThumbNumPages);
+      if (waitForPreviews) await loadInitialVisibleThumbnails(operationId, lazyThumbNumPages);
       requestAnimationFrame(() => {
-        if (activeOperationId === operationId) startLazyThumbnailBackgroundPrefetch(operationId, lazyThumbNumPages);
+        if (activeOperationId === operationId && lazyThumbPdfjsDoc === pdfjsDoc) {
+          startLazyThumbnailBackgroundPrefetch(operationId, lazyThumbNumPages);
+        }
       });
     }
 
-    async function restoreDocSnapshot(snap, fromHistoryIndex) {
+    async function restoreDocSnapshot(snap, fromHistoryIndex, waitForPreviews = true) {
       if (!snap) return;
       activeOperationId++;
       const keepScroll = scrollContainer.scrollTop;
@@ -15254,7 +15249,7 @@
           }
           //If a step has any pending pages left, we’ll finish drawing them
           //on demand from snapshot bytes (fast, usually 1 page).
-          if (snap.pendingIdx && snap.pendingIdx.length) {
+          if (waitForPreviews && snap.pendingIdx && snap.pendingIdx.length) {
             try {
               const ids = snap.pendingIdx.slice();
               const rendered = await renderThumbsFromBytes(snap.pdfBytes, ids);
@@ -15276,16 +15271,23 @@
             } catch (e) { /*show the placeholder from the previous step*/ }
           }
           //Fast way: recovery without page reload.
-          reconcilePagesFromVisual(snap.pages);
+          const pending = !waitForPreviews && snap.pendingIdx?.length ? new Set(snap.pendingIdx) : null;
+          const visuals = pending ? snap.pages.map((page, index) => {
+            if (!pending.has(index)) return page;
+            hqRenderedScale.delete(index);
+            hqUpgraded.delete(index);
+            return { ...page, src: '' };
+          }) : snap.pages;
+          reconcilePagesFromVisual(visuals);
           applyScale();
           renumberVisiblePages();
           applySelectionFromSnapshot(snap);
           updateInfo();
           requestAnimationFrame(alignRowNumbers);
-          await setupLazyForExistingShells(snap.pdfBytes);
+          await setupLazyForExistingShells(snap.pdfBytes, waitForPreviews);
         } else {
-          //No thumbnail cache - silent loading (no Restore State overlay).
-          await renderInitialThumbnailsFromCurrentDoc(true);
+          // A tab can be used as soon as its page shells are ready.
+          await renderInitialThumbnailsFromCurrentDoc(true, waitForPreviews);
           applyMarkedForDeletionToDOM();
           applySelectionFromSnapshot(snap);
           updateInfo();
@@ -26557,7 +26559,9 @@
     async function renderInitialThumbnailsFromOriginalBytes() {
       try {
         // Capture the current scroll position right now
-        const savedScroll = scrollContainer.scrollTop;
+        const pane = scrollContainer;
+        const operationId = activeOperationId;
+        const savedScroll = pane.scrollTop;
         destroyLazyThumbnailPipeline();
         pagesContainer.innerHTML = '';
         applyInitialScale();
@@ -26582,16 +26586,21 @@
 
         showLoading(t('loadingPagesProgress', { cur: 0, total: numPages }));
 
-        await renderThumbnailsLazy(pdfjsDoc, numPages, true);
+        await renderThumbnailsLazy(pdfjsDoc, numPages, false);
 
         if (!isLoadingCancelled) updateInfo();
 
-        const restore = () => scrollContainer.scrollTop = savedScroll;
+        const restore = () => {
+          if (activeOperationId === operationId && scrollContainer === pane) pane.scrollTop = savedScroll;
+        };
         requestAnimationFrame(restore);
         setTimeout(restore, 80);
         // We align the numbers after stabilizing the layout (the pictures have received dimensions)
-        requestAnimationFrame(alignRowNumbers);
-        setTimeout(alignRowNumbers, 120);
+        const align = () => {
+          if (activeOperationId === operationId && scrollContainer === pane) alignRowNumbers();
+        };
+        requestAnimationFrame(align);
+        setTimeout(align, 120);
       } finally {
         hideLoading();
         // Overlay gone — recompute fit-width with final workspace width before
@@ -26640,11 +26649,13 @@
     }
 
     function startLazyThumbJob(job, isLow) {
+      const token = lazyThumbToken;
       lazyThumbLoading.add(job.idx);
       lazyThumbActiveCount++;
       if (isLow) lazyThumbLowActiveCount++;
       pmLoadBarSchedule();
       loadLazyThumbnail(job.idx, job.operationId).finally(() => {
+        if (token !== lazyThumbToken) return;
         lazyThumbLoading.delete(job.idx);
         lazyThumbActiveCount--;
         if (isLow) lazyThumbLowActiveCount--;
@@ -27048,21 +27059,6 @@
       }
     }
 
-    async function loadInitialCriticalThumbnails(operationId, numPages) {
-      const waitSet = new Set([0]);
-      const scR = scrollContainer.getBoundingClientRect();
-      pagesContainer.querySelectorAll('.page').forEach(div => {
-        if (waitSet.size >= LAZY_THUMB_INITIAL_WAIT) return;
-        const r = div.getBoundingClientRect();
-        if (r.bottom >= scR.top - LAZY_THUMB_INITIAL_MARGIN && r.top <= scR.bottom + LAZY_THUMB_INITIAL_MARGIN) {
-          const idx = parseInt(div.dataset.index, 10);
-          if (!Number.isNaN(idx)) waitSet.add(idx);
-        }
-      });
-      const idxs = [...waitSet].slice(0, LAZY_THUMB_INITIAL_WAIT);
-      await Promise.all(idxs.map(idx => awaitLazyThumbIdx(idxs, idx, operationId)));
-    }
-
     async function loadInitialVisibleThumbnails(operationId, numPages) {
       const scR = scrollContainer.getBoundingClientRect();
       const margin = 500;
@@ -27079,7 +27075,7 @@
       await Promise.all(idxs.map(idx => awaitLazyThumbIdx(idxs, idx, operationId)));
     }
 
-    async function renderThumbnailsLazy(pdfjsDoc, numPages, fastOpen) {
+    async function renderThumbnailsLazy(pdfjsDoc, numPages, waitForPreviews = true) {
       destroyLazyThumbnailPipeline();
       const operationId = activeOperationId;
       lazyThumbPdfjsDoc = pdfjsDoc;
@@ -27096,13 +27092,11 @@
       lazyThumbObserver = pmCreateLazyThumbObserver(operationId, lazyThumbNumPages);
 
       pagesContainer.querySelectorAll('.page').forEach(div => lazyThumbObserver.observe(div));
-      if (fastOpen) {
-        await loadInitialCriticalThumbnails(operationId, numPages);
-      } else {
-        await loadInitialVisibleThumbnails(operationId, numPages);
-      }
+      if (waitForPreviews) await loadInitialVisibleThumbnails(operationId, numPages);
       requestAnimationFrame(() => {
-        if (activeOperationId === operationId) startLazyThumbnailBackgroundPrefetch(operationId, numPages);
+        if (activeOperationId !== operationId || lazyThumbPdfjsDoc !== pdfjsDoc) return;
+        if (!waitForPreviews && numPages) scheduleLazyThumbnailLoad(0, operationId);
+        startLazyThumbnailBackgroundPrefetch(operationId, numPages);
       });
     }
 
@@ -35129,12 +35123,14 @@
       }
     }
 
-    async function renderInitialThumbnailsFromCurrentDoc(silent = false) {
+    async function renderInitialThumbnailsFromCurrentDoc(silent = false, waitForPreviews = true) {
       invalidateHQ();   // document is redrawn - HD cache is invalid
       try {
         if (!silent) dropZone.style.display = 'none';
         // Capture the current scroll position right now (live scrollTop), rather than a legacy variable
-        const savedScroll = scrollContainer.scrollTop;
+        const pane = scrollContainer;
+        const operationId = activeOperationId;
+        const savedScroll = pane.scrollTop;
         destroyLazyThumbnailPipeline();
         pagesContainer.innerHTML = '';
         applyScale();
@@ -35146,15 +35142,20 @@
 
         if (!silent) showLoading(t('loadingPagesProgress', { cur: 0, total: numPages }));
 
-        await renderThumbnailsLazy(pdfjsDoc, numPages);
+        await renderThumbnailsLazy(pdfjsDoc, numPages, waitForPreviews);
 
         if (!silent) updateInfo();
 
-        const restore = () => scrollContainer.scrollTop = savedScroll;
+        const restore = () => {
+          if (activeOperationId === operationId && scrollContainer === pane) pane.scrollTop = savedScroll;
+        };
         requestAnimationFrame(restore);
         setTimeout(restore, 80);
-        requestAnimationFrame(alignRowNumbers);
-        setTimeout(alignRowNumbers, 120);
+        const align = () => {
+          if (activeOperationId === operationId && scrollContainer === pane) alignRowNumbers();
+        };
+        requestAnimationFrame(align);
+        setTimeout(align, 120);
       } finally {
         if (!silent) hideLoading();
       }
@@ -38915,12 +38916,13 @@ async function pmActivateStandard(id, skipCapture, keepSelection) {
   const t = pmTabs.find(x => x.id === id);
   if (!t) return;
   pmSessionToGlobals(t, keepSelection);
+  pmRenderBar();
 
   historyPushSuspended = true;
   pdfDoc = null;  // We guarantee a complete rebuild (not a quick comparison)
   const snap = (docHistoryIndex >= 0) ? docHistory[docHistoryIndex] : null;
   if (snap) {
-    await restoreDocSnapshot(snap, docHistoryIndex);
+    await restoreDocSnapshot(snap, docHistoryIndex, false);
   } else {
     destroyLazyThumbnailPipeline();
     pagesContainer.innerHTML = '';
@@ -38954,6 +38956,9 @@ async function pmActivate(id, skipCapture, keepSelection) {
     if (!skipCapture && pmActiveId != null && pmActiveId !== id) pmCaptureActive();
     skipCapture = true;
     pmParTeardown();
+    // The left pane may still contain the previous pair's cards. Remove
+    // them before waiting for the ordinary tab's snapshot to load.
+    pagesContainer.replaceChildren();
   }
   await pmActivateStandard(id, skipCapture, keepSelection);
 }
@@ -39088,7 +39093,7 @@ function pmParSwapNow(id, keepSelection) {
 async function pmParSwap(id, keepSelection) {
   if (!pmParSwapNow(id, keepSelection)) return;
   const snap = docHistoryIndex >= 0 ? docHistory[docHistoryIndex] : null;
-  if (snap && snap.pdfBytes) await setupLazyForExistingShells(snap.pdfBytes);
+  if (snap && snap.pdfBytes) await setupLazyForExistingShells(snap.pdfBytes, false);
 }
 
 function pmParSwapWhenIdle(id) {
@@ -39103,7 +39108,7 @@ function pmParSwapWhenIdle(id) {
 
 // A press, a wheel turn or a right click in the pane that is not being worked in.
 function pmParOnPaneEvent(e) {
-  if (!pmPar.on || pmPar.pick || isLoading) return;
+  if (!pmPar.on || pmPar.pick || pmPar.switching || isLoading) return;
   const pane = pmPar.panes.find(q => q.scroll === e.currentTarget);
   if (!pane || pane.scroll === scrollContainer || pane.tabId == null || !pane.bag) return;
   if (pmParHistoryBusy()) {
@@ -39302,10 +39307,21 @@ async function pmParShow(a, b, activeTab) {
   pl.scroll.style.order = ''; pr.scroll.style.order = '';
   pmParBuildChrome();
   const first = active === left ? pr : pl, second = active === left ? pl : pr;
-  await pmParFillPane(first);
-  first.bag = pmParStashBag();
-  await pmParFillPane(second);
-  pmParRefreshHeads();
+  for (const pane of pmPar.panes) pane.pages.replaceChildren();
+  pmPar.switching = true;
+  pmPar.displayTabId = active.id;
+  try {
+    pmRenderBar();
+    pmParRefreshHeads();
+    await pmParFillPane(first);
+    first.bag = pmParStashBag();
+    await pmParFillPane(second);
+  } finally {
+    pmPar.switching = false;
+    pmPar.displayTabId = null;
+    pmRenderBar();
+    pmParRefreshHeads();
+  }
 }
 
 // The layout of one page area again; the pages that are in the left pane are the next tab's to replace.
@@ -41172,6 +41188,7 @@ function pmRenderBar() {
   pmParNormalizePairs();
   const w = pmComputeWidth(pmTabs.length, pmAvailWidth());
   const tabNoNameLabel = t('tabNoName');
+  const displayedTabId = pmPar.displayTabId ?? pmActiveId;
   // (touch: no tooltip - holding the cross would show it along with the tab's menu)
   const tabCloseTitle = isTouchDevice ? '' : ' title="' + escapeHtml(t('tabCloseTitle')) + '"';
   pmTabs.forEach((tab, tabIdx) => {
@@ -41180,9 +41197,9 @@ function pmRenderBar() {
     // The two tabs of a parallel view look like one: [name | name], the cross at the end.
     const mate = tab.pairId != null ? pmTabs.find(x => x.id === tab.pairId) : null;
     const pairSide = mate ? (pmTabs.indexOf(mate) > tabIdx ? 'l' : 'r') : null;
-    const pairActive = !!mate && (tab.id === pmActiveId || mate.id === pmActiveId);
-    el.className = 'pm-tab' + ((tab.id === pmActiveId || pairActive) ? ' active' : '') + (sel ? ' pm-tab-selected' : '') +
-      (pairSide ? ' pm-tab-pair-' + pairSide : '') + (pairActive && tab.id === pmActiveId ? ' pm-tab-half-focus' : '');
+    const pairActive = !!mate && (tab.id === displayedTabId || mate.id === displayedTabId);
+    el.className = 'pm-tab' + ((tab.id === displayedTabId || pairActive) ? ' active' : '') + (sel ? ' pm-tab-selected' : '') +
+      (pairSide ? ' pm-tab-pair-' + pairSide : '') + (pairActive && tab.id === displayedTabId ? ' pm-tab-half-focus' : '');
     // (touch: the active tab is a little wider - its close cross takes room)
     el.style.width = (pairSide ? Math.round(w * PM_PAIR_WIDTH_K / 2) : (isTouchDevice && tab.id === pmActiveId ? Math.max(w, PM_TOUCH_TAB_MIN_W + 32) : w)) + 'px';
     el.title = mate ? ((pairSide === 'l' ? tab : mate).fileName || '') + ' | ' + ((pairSide === 'l' ? mate : tab).fileName || '') : (tab.fileName || '');
