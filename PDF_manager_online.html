@@ -24349,6 +24349,7 @@
       const originId = pmActiveId;
       const count = target.getPageCount();
       const pageIndices = Array.from({ length: count }, (_, i) => i);
+      const allPagesRange = count > 1 ? `1-${count}` : String(count);
       const visible = pageIndices.filter(i => !deletedPagesHidden || !markedForDeletion.has(i));
       const selected = getOperableSelectedIndices().sort((a, b) => a - b);
       const selectionText = pmPageRangeIsContiguous(selected, markedForDeletion)
@@ -24377,7 +24378,7 @@
             </div>
             <small data-position-help></small>
           </fieldset>` :
-          textField('pages', action === 'Replace' ? 'pmPageReplaceTarget' : 'pmPageNumbers', action === 'Select' ? '' : selectionText, '1–3, 8', action !== 'Reverse')}
+          textField('pages', action === 'Replace' ? 'pmPageReplaceTarget' : 'pmPageNumbers', action === 'Select' ? '' : action === 'Reverse' && !selected.length ? allPagesRange : selectionText, '1–3, 8', action !== 'Reverse')}
         ${action === 'Replace' ? `<label>${escapeHtml(t('pmPageSource'))}<select name="source"></select></label>
           <div class="pm-page-order-position">
             ${textField('sourcePages', 'pmPageSourceRange', '', '1–3')}
@@ -24401,7 +24402,7 @@
       const allPages = form.elements.namedItem('allPages');
       if (allPages) {
         pagesField.addEventListener('input', () => { allPages.checked = false; });
-        allPages.addEventListener('change', () => { if (allPages.checked) pagesField.value = ''; });
+        allPages.addEventListener('change', () => { if (allPages.checked) pagesField.value = allPagesRange; });
       }
       if (action === 'Replace') {
         const sourceField = form.elements.namedItem('source');
@@ -24538,7 +24539,13 @@
             }
             const start = indices[0];
             const order = pageIndices.slice(0, start).concat(replacements.map(() => null), pageIndices.slice(start + indices.length));
-            pending = { order, replacement: { start, sourceDoc, indices: replacements } };
+            const replacement = { start, sourceDoc, indices: replacements };
+            if (indices.length === replacements.length) {
+              dialog.close();
+              await pmApplyPageOrder(target, order, replacement, 'Replace');
+              return;
+            }
+            pending = { order, replacement };
             status.textContent = t('pmPagePreview', { old: indices.length, new: replacements.length, file: source.name });
           } catch (error) {
             console.error(error);
