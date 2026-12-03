@@ -11,8 +11,8 @@ window.__PDF_MANAGER_VERSION_FEED__ = {
   "windowsDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/windows-v0.1.53",
   "linuxVersion": "0.1.53",
   "linuxDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/linux-v0.1.53",
-  "androidVersion": "0.1.52",
-  "androidDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/android-v0.1.52",
-  "androidApkUrl": "https://github.com/65WebDev/PDF-Manager/releases/download/android-v0.1.52/PDF-Manager_0.1.52.apk",
-  "updatedAt": "2026-12-03T14:27:49.922Z"
+  "androidVersion": "0.1.53",
+  "androidDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/android-v0.1.53",
+  "androidApkUrl": "https://github.com/65WebDev/PDF-Manager/releases/download/android-v0.1.53/PDF-Manager_0.1.53.apk",
+  "updatedAt": "2026-12-03T14:33:32.736Z"
 };
