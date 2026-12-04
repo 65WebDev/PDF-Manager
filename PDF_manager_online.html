@@ -2025,13 +2025,15 @@
       otherwise clamp this panel wider than its intended 280px.*/
     .pm-bookmarks-panel { width: 280px; min-width: 0; max-width: 92vw; padding: 0; gap: 0; overflow: hidden; }
     .pm-bookmarks-header {
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 3px 6px;
       padding: 6px 6px 6px 8px;
       margin-bottom: 4px;
       border-bottom: 1px solid rgba(255,255,255,0.15);
     }
     .pm-bookmarks-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; }
-    #pmBookmarksCloseBtn { flex: 0 0 24px; margin-right: 4px; }
+    #pmBookmarksCloseBtn { grid-area: 1 / 2; width: 24px; margin-right: 4px; }
     [data-bookmark-export-button][aria-disabled="true"] { cursor: default; }
     [data-bookmark-export-button][aria-disabled="true"] svg { opacity: .42; }
     .top-menu [data-bookmark-export-button][aria-disabled="true"]:hover { background: #3d5468; }
@@ -2042,7 +2044,7 @@
     }
     /*Add/Delete/(separator)/Wrap-toggle sit right next to each other,
       separate from the title↔actions↔close space-between distribution.*/
-    .pm-bookmarks-header-actions { display: flex; align-items: center; gap: 2px; }
+    .pm-bookmarks-header-actions { display: flex; grid-area: 2 / 1 / 3 / 3; align-items: center; gap: 2px; }
     .pm-bookmark-export { width: min(560px, calc(100vw - 32px)); }
     .pm-bookmark-export:not([open]) { display: none; }
     .pm-bookmark-export::backdrop { background: rgb(0 0 0 / 55%); }
@@ -2068,6 +2070,9 @@
     .pm-bookmark-export-bracket button:first-child { top: -6px; }
     .pm-bookmark-export-bracket button:last-child { bottom: -6px; }
     .pm-bookmark-export-options { padding-top: 6px; }
+    .pm-bookmark-export-results { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    .pm-bookmark-export-results > [data-export-count] { flex: 0 0 auto; }
+    .pm-bookmark-export-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pm-bookmark-export :is(button,input):disabled { opacity: .5; }
     html[data-theme="dark"] .pm-bookmark-export { color-scheme: dark; }
     .pm-bookmarks-header-sep { width: 1px; height: 18px; margin: 0 2px; background: rgba(255,255,255,0.25); flex-shrink: 0; }
@@ -9145,7 +9150,7 @@
        pinned to the left edge, fixed width, not repositionable or resizable.-->
   <div id="pmBookmarksPanel" class="pm-search-panel pm-bookmarks-panel" role="dialog" aria-hidden="true" aria-label="Закладки" data-i18n-aria="bookmarksPanel">
     <div class="pm-search-row pm-bookmarks-header">
-      <span class="pm-bookmarks-title" data-i18n="bookmarksPanel">Закладки</span>
+      <span class="pm-bookmarks-title" data-i18n="bookmarksPanel" data-i18n-title="bookmarksPanel" title="Закладки">Закладки</span>
       <div class="pm-bookmarks-header-actions">
         <button id="pmBookmarksExpandAllBtn" type="button" class="pm-search-icon-btn" title="Развернуть закладки" aria-label="Развернуть закладки" data-i18n-title="bookmarksExpandAll" data-i18n-aria="bookmarksExpandAll">
           <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 6 12 11 17 6"/><polyline points="7 13 12 18 17 13"/></svg>
@@ -9182,6 +9187,7 @@
     <button type="button" data-action="rename"><span class="ctx-label" data-i18n="bookmarksRename">Переименовать</span></button>
     <button type="button" data-action="delete"><span class="ctx-label" data-i18n="bookmarksDelete">Удалить</span></button>
     <button type="button" data-action="link"><span class="ctx-label" data-i18n="bookmarksLinkCurrent">Связать с текущим местом</span></button>
+    <button type="button" data-action="select-section-pages"><span class="ctx-label" data-i18n="bookmarksSelectSectionPages">Выделить страницы</span></button>
     <hr>
     <button type="button" data-action="bookmark-export" title="Выгрузить разделы закладок отдельными файлами" data-i18n-title="bookmarkExportTip"><span class="ctx-label" data-i18n="bookmarkExportSave">Сохранить из закладок</span></button>
     <div class="pm-bookmarks-fmt-row">
@@ -10409,6 +10415,7 @@
         bookmarkExportTabsTip: 'Выбранные разделы будут открыты в новых вкладках вместо сохранения как документы',
         bookmarkExportNone: 'В документе нет закладок, по которым можно выделить разделы.',
         bookmarkExportCount: 'Результатов: {n}',
+        bookmarksSelectSectionPages: 'Выделить страницы',
         bookmarkExportAll: 'Выбрать все',
         bookmarkExportHelp: 'Отметьте разделы. Потяните верхний или нижний край скобки, чтобы сохранить охваченные разделы одним PDF.',
         bookmarkExportToggle: 'Свернуть или раскрыть вложенные закладки',
@@ -10976,6 +10983,7 @@
         bookmarkExportTabsTip: 'Open selected sections in new tabs instead of saving them as documents',
         bookmarkExportNone: 'This document has no bookmarks that define exportable sections.',
         bookmarkExportCount: 'Outputs: {n}',
+        bookmarksSelectSectionPages: 'Select pages',
         bookmarkExportAll: 'Select all',
         bookmarkExportHelp: 'Select sections. Drag the top or bottom of a bracket to export the enclosed sections as one PDF.',
         bookmarkExportToggle: 'Collapse or expand nested bookmarks',
@@ -11543,6 +11551,7 @@
         bookmarkExportTabsTip: 'Abrir las secciones seleccionadas en pestañas nuevas en vez de guardarlas como documentos',
         bookmarkExportNone: 'El documento no tiene marcadores que definan secciones exportables.',
         bookmarkExportCount: 'Resultados: {n}',
+        bookmarksSelectSectionPages: 'Seleccionar páginas',
         bookmarkExportAll: 'Seleccionar todo',
         bookmarkExportHelp: 'Selecciona las secciones. Arrastra un extremo del corchete para exportar las secciones incluidas en un PDF.',
         bookmarkExportToggle: 'Contraer o expandir marcadores anidados',
@@ -12155,6 +12164,7 @@
         bookmarkExportTabsTip: '在新标签页中打开选定章节，而不是将其保存为文档',
         bookmarkExportNone: '此文档没有可用于导出章节的书签。',
         bookmarkExportCount: '输出数量：{n}',
+        bookmarksSelectSectionPages: '选择页面',
         bookmarkExportAll: '全选',
         bookmarkExportHelp: '选择章节。拖动方括号的上端或下端，可将框住的章节导出为一个 PDF。',
         bookmarkExportToggle: '折叠或展开嵌套书签',
@@ -43740,12 +43750,33 @@ function pmBookmarkExportSections(tree, pageCount) {
       const start = starts.get(node);
       const end = start == null ? parentEnd : Math.min(ends.get(start), parentEnd > start ? parentEnd : pageCount);
       const hasChildren = !!node.children?.length;
-      sections.push({ path, level, hasChildren, start, end, title: node.title.trim() });
+      sections.push({ id: node.id, path, level, hasChildren, start, end, title: node.title.trim() });
       if (hasChildren) walk(node.children, end, path, level + 1);
     });
   }
   walk(tree, pageCount, '', 0);
   return sections;
+}
+
+function pmBookmarksSectionPageSelection(tree, count, ids, marked) {
+  const sections = pmBookmarkExportSections(tree, count);
+  const pages = new Set();
+  for (const section of sections) {
+    if (section.start == null || !ids.has(section.id)) continue;
+    for (let index = section.start; index < section.end; index++) {
+      if (!marked.has(index)) pages.add(index);
+    }
+  }
+  return [...pages].sort((a, b) => a - b);
+}
+
+function pmBookmarksSelectSectionPages(contextId) {
+  if (!pdfDoc || isLoading) return;
+  const ids = pmBookmarksState.selectedIds.size ? pmBookmarksState.selectedIds : new Set([contextId]);
+  const pages = pmBookmarksSectionPageSelection(pmBookmarksState.tree, pdfDoc.getPageCount(), ids, markedForDeletion);
+  if (!pages.length) return;
+  applySelectionFromSnapshot({ selected: pages, lastSel: pages.at(-1) });
+  notifySelectionChanged();
 }
 
 function pmBookmarkExportGroups(rows, marked) {
@@ -43823,7 +43854,9 @@ async function pmShowBookmarkExport(contextId = null) {
       <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
     </fieldset>
     <label class="pm-bookmark-export-options" title="${escapeHtml(t('bookmarkExportTabsTip'))}"><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
-    <p role="status"></p>
+    <p class="pm-bookmark-export-results" role="status"><span data-export-count></span>
+      <span class="pm-bookmark-export-summary"></span></p>
+    <p data-export-warning hidden></p>
     <div class="pm-wm-actions">
       <button type="submit" class="pm-wm-ok">${escapeHtml(t('wmApply'))}</button>
       <button type="button" class="pm-wm-cancel">${escapeHtml(t('wmCancel'))}</button>
@@ -43835,7 +43868,9 @@ async function pmShowBookmarkExport(contextId = null) {
   const all = form.querySelector('[data-export-all]');
   const submit = form.querySelector('[type=submit]');
   const tabs = form.elements.namedItem('tabs');
-  const status = form.querySelector('[role=status]');
+  const status = form.querySelector('[data-export-count]');
+  const summary = form.querySelector('.pm-bookmark-export-summary');
+  const warning = form.querySelector('[data-export-warning]');
   let nextGroup = 0;
   let anchorIndex = null;
   let drag = null;
@@ -44007,7 +44042,13 @@ async function pmShowBookmarkExport(contextId = null) {
     const noRoom = tabs.checked && count && !pmCanAddTab(count);
     submit.disabled = !count || !!noRoom;
     status.textContent = t('bookmarkExportCount', { n: count });
-    if (noRoom) status.textContent += ' ' + (isTouchDevice ? t('alertTabLimit', { n: PM_TOUCH_TABS_MAX }) : t('alertNoRoomForTab'));
+    const titles = rows.filter(row => row.group != null).map(row => row.title);
+    const compact = titles.length > 4 ? [...titles.slice(0, 3), '…', titles.at(-1)] : titles;
+    const hint = titles.length > 12 ? [...titles.slice(0, 8), '…', ...titles.slice(-3)] : titles;
+    summary.textContent = titles.length ? '— ' + compact.join(' · ') : '';
+    summary.title = hint.join('\n');
+    warning.hidden = !noRoom;
+    warning.textContent = noRoom ? (isTouchDevice ? t('alertTabLimit', { n: PM_TOUCH_TABS_MAX }) : t('alertNoRoomForTab')) : '';
     paintBrackets();
   }
 
@@ -45419,6 +45460,8 @@ function pmBookmarksCheckLanded() {
           pmBookmarksDeleteNode(id);
         } else if (action === 'link') {
           pmBookmarksLinkToCurrent(id);
+        } else if (action === 'select-section-pages') {
+          pmBookmarksSelectSectionPages(id);
         } else if (action === 'bookmark-export') {
           void pmShowBookmarkExport(id);
         }
