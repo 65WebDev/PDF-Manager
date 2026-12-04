@@ -6259,6 +6259,29 @@
     }
     #pmLoadBarTip.visible { display: block; }
 
+    .pm-jpeg-dialog {
+      display: grid; grid-template-columns: minmax(0, 340px) minmax(260px, 360px);
+      gap: 18px; width: min(760px, 94vw); max-height: 92vh; overflow: auto; box-sizing: border-box;
+    }
+    .pm-jpeg-preview-heading { margin: 0 0 8px; font-size: 15px; }
+    .pm-jpeg-preview-frame {
+      position: relative; height: clamp(150px, 33vh, 300px); overflow: hidden;
+      background: #dce2e8; border: 1px solid #8888; border-radius: 6px;
+      cursor: grab; touch-action: none; user-select: none;
+    }
+    .pm-jpeg-preview-frame:active { cursor: grabbing; }
+    .pm-jpeg-preview-frame img { position: absolute; inset: 0 auto auto 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+    .pm-jpeg-preview-status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+    .pm-jpeg-preview-status:empty { display: none; }
+    .pm-jpeg-preview-nav { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+    .pm-jpeg-preview-nav button { min-width: 32px; padding: 4px; }
+    html[data-theme="dark"] .pm-jpeg-preview-frame { background: #181c22; }
+    html[data-theme="dark"] .pm-jpeg-preview-nav button { background: #333a44; border-color: #4a5058; }
+    .pm-jpeg-preview-nav button:disabled { opacity: .5; }
+    @media (max-width: 620px) {
+      .pm-jpeg-dialog { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    }
+
     #loadingOverlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -10620,6 +10643,7 @@
         imgSaveExportTitle: 'Экспорт как изображение',
         imgSaveSaveTitle: 'Сохранить как изображение',
         imgSaveJpegTitle: 'Качество JPEG',
+        imgSavePreview: 'Предпросмотр',
         imgSavePages: 'Страниц: {n}',
         imgSaveDpi: 'Разрешение (DPI):',
         imgSaveDpiHint: 'Меньше DPI — меньше файл, ниже детализация',
@@ -11183,6 +11207,7 @@
         imgSaveExportTitle: 'Export as image',
         imgSaveSaveTitle: 'Save as image',
         imgSaveJpegTitle: 'JPEG quality',
+        imgSavePreview: 'Preview',
         imgSavePages: 'Pages: {n}',
         imgSaveDpi: 'Resolution (DPI):',
         imgSaveDpiHint: 'Lower DPI — smaller file, less detail',
@@ -11746,6 +11771,7 @@
         imgSaveExportTitle: 'Exportar como imagen',
         imgSaveSaveTitle: 'Guardar como imagen',
         imgSaveJpegTitle: 'Calidad JPEG',
+        imgSavePreview: 'Vista previa',
         imgSavePages: 'Páginas: {n}',
         imgSaveDpi: 'Resolución (DPI):',
         imgSaveDpiHint: 'Menos DPI — archivo más pequeño, menos detalle',
@@ -12376,6 +12402,7 @@
         imgSaveExportTitle: '导出为图片',
         imgSaveSaveTitle: '另存为图片',
         imgSaveJpegTitle: 'JPEG 质量',
+        imgSavePreview: '预览',
         imgSavePages: '页数：{n}',
         imgSaveDpi: '分辨率 (DPI)：',
         imgSaveDpiHint: '较低的 DPI — 文件更小，细节更少',
@@ -33824,6 +33851,14 @@
     // image (without text objects, etc.). The quality is set by scale and jpegQuality.
     // progressLabel - text for the loading indicator; opts.silent - without indicator;
     // opts.pageRange - [start, end] (1-based) for partial rasterization.
+    function renderImagePdfPage(page, scale) {
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      return { canvas, task: page.render({ canvasContext: canvas.getContext('2d'), viewport }) };
+    }
+
     async function rasterizePdfBytesToImagePdf(srcBytes, scale, progressLabel, jpegQuality, opts) {
       opts = opts || {};
       const RScale = scale || 2.0;
@@ -33838,11 +33873,8 @@
         const iEnd = pageRange ? Math.min(pageRange[1], n) : n;
         for (let i = iStart; i <= iEnd; i++) {
           const page = await doc.getPage(i);
-          const viewport = page.getViewport({ scale: RScale });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          const { canvas, task } = renderImagePdfPage(page, RScale);
+          await task.promise;
           const jpgUrl = canvas.toDataURL('image/jpeg', q);
           const b64 = jpgUrl.split(',')[1];
           const bin = atob(b64);
@@ -33895,6 +33927,147 @@
       return suggestedName;
     }
 
+    function pmImagePreviewOffset(offset, frameSize, imageSize) {
+      return imageSize <= frameSize ? (frameSize - imageSize) / 2
+        : Math.min(0, Math.max(frameSize - imageSize, offset));
+    }
+
+    function pmInitImageSavePreview(box, bytes, pageCount, getScale, getQuality) {
+      const frame = box.querySelector('.pm-jpeg-preview-frame');
+      const img = frame.querySelector('img');
+      const status = frame.querySelector('[role=status]');
+      const previous = box.querySelector('[data-jpeg-prev]');
+      const next = box.querySelector('[data-jpeg-next]');
+      const pageLabel = box.querySelector('[data-jpeg-page]');
+      const zoomLabel = box.querySelector('[data-jpeg-zoom]');
+      let pageNumber = 1;
+      let loadingTask, renderTask, cache, timer, drag;
+      let generation = 0, width = 0, height = 0, zoom = 1, x = 0, y = 0;
+
+      function position() {
+        x = pmImagePreviewOffset(x, frame.clientWidth, width * zoom);
+        y = pmImagePreviewOffset(y, frame.clientHeight, height * zoom);
+        img.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+        zoomLabel.textContent = Math.round(zoom * 100) + '%';
+      }
+
+      function center() {
+        zoom = 1;
+        x = (frame.clientWidth - width) / 2;
+        y = (frame.clientHeight - height) / 2;
+        position();
+      }
+
+      async function render(token) {
+        const number = pageNumber;
+        const scale = getScale();
+        const quality = getQuality();
+        try {
+          if (!loadingTask) loadingTask = pdfjsLib.getDocument({ data: bytes.slice() });
+          const doc = await loadingTask.promise;
+          if (token !== generation) return;
+          if (!cache || cache.number !== number || cache.scale !== scale) {
+            const page = await doc.getPage(number);
+            if (token !== generation) return;
+            const { canvas, task } = renderImagePdfPage(page, scale);
+            renderTask = task;
+            try { await task.promise; }
+            finally { if (renderTask === task) renderTask = null; }
+            if (token !== generation) return;
+            cache = { canvas, number, scale };
+          }
+          const { canvas } = cache;
+          const jpeg = canvas.toDataURL('image/jpeg', quality);
+          if (!jpeg.startsWith('data:image/jpeg')) throw new Error('JPEG preview could not be encoded');
+          const wasHidden = img.hidden;
+          const changedSize = width !== canvas.width || height !== canvas.height;
+          if (changedSize && !wasHidden) {
+            // Keep the part being inspected approximately centered after a DPI change.
+            x = frame.clientWidth / 2 - (frame.clientWidth / 2 - x) * canvas.width / width;
+            y = frame.clientHeight / 2 - (frame.clientHeight / 2 - y) * canvas.height / height;
+          }
+          width = canvas.width;
+          height = canvas.height;
+          img.width = width;
+          img.height = height;
+          img.src = jpeg;
+          img.hidden = false;
+          status.textContent = '';
+          if (wasHidden) center();
+          else position();
+        } catch (error) {
+          if (token !== generation) return;
+          console.error(error);
+          status.textContent = '—';
+          img.hidden = true;
+        }
+      }
+
+      function refresh(delay = 160) {
+        clearTimeout(timer);
+        const token = ++generation;
+        renderTask?.cancel();
+        if (!pageCount) { status.textContent = '—'; return; }
+        if (img.hidden) status.textContent = t('loadingPreparing');
+        timer = setTimeout(() => { void render(token); }, delay);
+      }
+
+      function showPage(number) {
+        pageNumber = number;
+        previous.disabled = number <= 1;
+        next.disabled = number >= pageCount;
+        pageLabel.textContent = pageCount ? t('wmPreviewPage', { n: number, total: pageCount }) : '—';
+        img.hidden = true;
+        center();
+        refresh(0);
+      }
+
+      previous.onclick = () => showPage(pageNumber - 1);
+      next.onclick = () => showPage(pageNumber + 1);
+      frame.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || img.hidden) return;
+        event.preventDefault();
+        drag = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y };
+        frame.setPointerCapture(event.pointerId);
+      });
+      frame.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        x = event.clientX - drag.x;
+        y = event.clientY - drag.y;
+        position();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+        frame.addEventListener(type, event => { if (drag?.id === event.pointerId) drag = null; });
+      });
+      frame.addEventListener('wheel', event => {
+        if (img.hidden || !event.deltaY) return;
+        event.preventDefault();
+        const nextZoom = Math.min(5, Math.max(.15, zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        const bounds = frame.getBoundingClientRect();
+        const px = event.clientX - bounds.left, py = event.clientY - bounds.top;
+        x = px - (px - x) * nextZoom / zoom;
+        y = py - (py - y) * nextZoom / zoom;
+        zoom = nextZoom;
+        position();
+      }, { passive: false });
+      const observer = new ResizeObserver(position);
+      observer.observe(frame);
+      showPage(1);
+
+      return {
+        refresh,
+        dispose() {
+          generation++;
+          clearTimeout(timer);
+          observer.disconnect();
+          renderTask?.cancel();
+          if (loadingTask) Promise.resolve(loadingTask.destroy()).catch(() => {});
+          cache = null;
+          img.removeAttribute('src');
+        }
+      };
+    }
+
     function showImageSaveOptionsDialog(srcBytes, pageCount, title) {
 
       return new Promise((resolve) => {
@@ -33904,12 +34077,11 @@
           'position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;' +
           'justify-content:center;z-index:100001;';
         const box = document.createElement('div');
-        box.className = 'pm-modal-box';
+        box.className = 'pm-modal-box pm-jpeg-dialog';
         box.style.cssText =
-          'background:#fff;border-radius:12px;padding:24px 28px;max-width:92vw;min-width:320px;' +
-          'box-shadow:0 10px 30px rgba(0,0,0,0.3);';
+          'background:#fff;border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,0.3);';
         box.innerHTML =
-          `<div style="font-size:17px;color:#2c3e50;margin-bottom:6px;font-weight:600;">${escapeHtml(title || t('imgSaveJpegTitle'))}</div>` +
+          `<div><div style="font-size:17px;color:#2c3e50;margin-bottom:6px;font-weight:600;">${escapeHtml(title || t('imgSaveJpegTitle'))}</div>` +
           `<div id="jpegPageInfo" style="font-size:13px;color:#666;margin-bottom:18px;">${escapeHtml(t('imgSavePages', { n: pageCount }))}</div>` +
           '<label style="display:block;font-size:14px;color:#444;margin-bottom:8px;">' + escapeHtml(t('imgSaveDpi')) + ' ' +
             `<span id="jpegDpiVal">${DEFAULT_RASTER_DPI}</span></label>` +
@@ -33938,7 +34110,18 @@
               'color:#fff;font-weight:bold;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveContinue')) + '</button>' +
             '<button id="jpegCancel" style="padding:10px 28px;border:1px solid #ccc;border-radius:6px;' +
               'background:#fff;color:#333;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveCancel')) + '</button>' +
-          '</div>';
+          '</div></div>' +
+          `<section>
+            <h3 class="pm-jpeg-preview-heading">${escapeHtml(t('imgSavePreview'))} <span data-jpeg-zoom>100%</span></h3>
+            <div class="pm-jpeg-preview-frame">
+              <img alt="" draggable="false" hidden><span class="pm-jpeg-preview-status" role="status"></span>
+            </div>
+            <div class="pm-jpeg-preview-nav">
+              <button type="button" class="pm-wm-cancel" data-jpeg-prev aria-label="${escapeHtml(t('wmPreviewPage', { n: '‹', total: pageCount }))}">‹</button>
+              <span data-jpeg-page></span>
+              <button type="button" class="pm-wm-cancel" data-jpeg-next aria-label="${escapeHtml(t('wmPreviewPage', { n: '›', total: pageCount }))}">›</button>
+            </div>
+          </section>`;
         overlay.appendChild(box);
         document.body.appendChild(overlay);
 
@@ -33960,11 +34143,13 @@
 
         const getScale = () => dpiToPdfScale(parseInt(dpiSlider.value, 10));
         const getQuality = () => parseInt(qualitySlider.value, 10) / 100;
+        const preview = pmInitImageSavePreview(box, srcBytes, pageCount, getScale, getQuality);
 
         const close = (result) => {
           if (closed) return;
           closed = true;
           clearTimeout(debounceTimer);
+          preview.dispose();
           document.removeEventListener('keydown', onKey, true);
           document.body.removeChild(overlay);
           resolve(result);
@@ -33997,10 +34182,12 @@
 
         qualitySlider.oninput = () => {
           qualityVal.textContent = qualitySlider.value;
+          preview.refresh();
           scheduleEstimate();
         };
         dpiSlider.oninput = () => {
           dpiVal.textContent = dpiSlider.value;
+          preview.refresh();
           scheduleEstimate();
         };
 
@@ -34564,17 +34751,15 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
+      let imageSourceBytes;
 
       if (asImage) {
         showLoading(t('loadingPreparing'));
         try {
-          const previewDoc = await PDFLib.PDFDocument.create();
-          const copiedPreview = await previewDoc.copyPages(pdfDoc, indicesToExport);
-          copiedPreview.forEach(p => previewDoc.addPage(p));
-          const previewBytes = await previewDoc.save();
+          imageSourceBytes = await buildExportPdfBytes(indicesToExport);
           hideLoading();
           const opts = await showImageSaveOptionsDialog(
-            previewBytes, indicesToExport.length, t('imgSaveExportTitle'));
+            imageSourceBytes, indicesToExport.length, t('imgSaveExportTitle'));
           if (!opts) return;
           jpegQuality = opts.jpegQuality;
           rasterScale = opts.scale;
@@ -34606,7 +34791,7 @@
 
       let compressBeforeSize = null, compressChangedCount = 0;
       try {
-        let bytes = await buildExportPdfBytes(indicesToExport);
+        let bytes = imageSourceBytes || await buildExportPdfBytes(indicesToExport);
         if (asImage) {
           showLoading(t('loadingPreparingImages'));
           bytes = await rasterizePdfBytesToImagePdf(
@@ -35042,16 +35227,20 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
+      let imageSourceBytes;
 
       if (asImage) {
         showLoading(t('loadingPreparing'));
-        let previewBytes;
         try {
           pmCaptureActive();
-          previewBytes = await buildBytesForSave(true);
-          const pageCount = pdfDoc.getPageCount() - markedForDeletion.size;
+          const keep = pdfDoc.getPageIndices().filter(page => !markedForDeletion.has(page));
+          const pageCount = keep.length;
+          if (markedForDeletion.size && pageCount) imageSourceBytes = await buildExportPdfBytes(keep);
+          else if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
+            imageSourceBytes = await peBuildFlattenedPdfBytes(pdfDoc);
+          } else imageSourceBytes = await buildBytesForSave(true);
           hideLoading();
-          const opts = await showImageSaveOptionsDialog(previewBytes, pageCount, t('imgSaveSaveTitle'));
+          const opts = await showImageSaveOptionsDialog(imageSourceBytes, pageCount, t('imgSaveSaveTitle'));
           if (!opts) return;
           jpegQuality = opts.jpegQuality;
           rasterScale = opts.scale;
@@ -35120,7 +35309,9 @@
         }
 
         let bytes;
-        if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
+        if (imageSourceBytes) {
+          bytes = imageSourceBytes;
+        } else if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
           bytes = await peBuildFlattenedPdfBytes(pdfDoc);
         } else {
           bytes = await pdfDoc.save();
