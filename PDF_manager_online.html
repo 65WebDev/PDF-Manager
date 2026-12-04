@@ -1805,6 +1805,8 @@
     .top-menu .img-save-wrapper--four .img-save-btn--mid { top: calc(100% + 6px + 96px); }
     .top-menu .img-save-wrapper--four .img-save-btn--right { top: calc(100% + 6px + 144px); }
     .top-menu .img-save-wrapper--four:has(.img-save-btn.show)::after { height: 186px; }
+    .top-menu .img-save-btn--bookmarks { top: calc(100% + 6px + 192px); }
+    .top-menu .img-save-wrapper--five:has(.img-save-btn.show)::after { height: 234px; }
     /*Shown state - managed from JS*/
     .top-menu .img-save-btn.show {
       opacity: 1;
@@ -2023,15 +2025,60 @@
       otherwise clamp this panel wider than its intended 280px.*/
     .pm-bookmarks-panel { width: 280px; min-width: 0; max-width: 92vw; padding: 0; gap: 0; overflow: hidden; }
     .pm-bookmarks-header {
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 3px 6px;
       padding: 6px 6px 6px 8px;
       margin-bottom: 4px;
       border-bottom: 1px solid rgba(255,255,255,0.15);
     }
-    .pm-bookmarks-title { font-weight: 600; font-size: 13px; }
+    .pm-bookmarks-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; }
+    #pmBookmarksCloseBtn { grid-area: 1 / 2; width: 24px; margin-right: 4px; }
+    [data-bookmark-export-button][aria-disabled="true"] { cursor: default; }
+    [data-bookmark-export-button][aria-disabled="true"] svg { opacity: .42; }
+    .top-menu [data-bookmark-export-button][aria-disabled="true"]:hover { background: #3d5468; }
+    .pm-bookmark-export-list { user-select: none; }
+    .pm-bookmark-export-marquee {
+      position: absolute; z-index: 1; pointer-events: none; border: 1px solid #3498db;
+      background: rgba(52,152,219,.13); box-sizing: border-box;
+    }
     /*Add/Delete/(separator)/Wrap-toggle sit right next to each other,
       separate from the title↔actions↔close space-between distribution.*/
-    .pm-bookmarks-header-actions { display: flex; align-items: center; gap: 2px; }
+    .pm-bookmarks-header-actions { display: flex; grid-area: 2 / 1 / 3 / 3; align-items: center; gap: 2px; }
+    .pm-bookmark-export { width: min(560px, calc(100vw - 32px)); }
+    .pm-bookmark-export:not([open]) { display: none; }
+    .pm-bookmark-export::backdrop { background: rgb(0 0 0 / 55%); }
+    .pm-bookmark-export form { display: grid; gap: 8px; }
+    .pm-bookmark-export h3, .pm-bookmark-export p { margin: 0; }
+    .pm-bookmark-export-tree { margin: 0; padding: 6px; min-width: 0; border: 1px solid #8888; border-radius: 6px; }
+    .pm-bookmark-export-tree legend { padding: 0 4px; }
+    .pm-bookmark-export-all {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 4px 4px 8px;
+      margin-bottom: 6px; border-bottom: 1px solid #8888;
+    }
+    .pm-bookmark-export-all select { font: inherit; max-width: 100%; }
+    .pm-bookmark-export-tree-actions { margin-left: auto; display: flex; gap: 2px; }
+    .pm-bookmark-export-tree-actions button:hover:not(:disabled) { background: rgba(52,152,219,.28); }
+    html[data-theme="dark"] .pm-bookmark-export-all select { background: #1c2128; border-color: #4a5058; }
+    .pm-bookmark-export-list { max-height: 45vh; overflow-y: auto; }
+    .pm-bookmark-export-body { position: relative; padding-right: 28px; }
+    .pm-bookmark-export-row { display: flex; align-items: center; min-height: 30px; gap: 4px; margin: 2px 0; border-radius: 6px; }
+    .pm-bookmark-export-row[hidden] { display: none; }
+    .pm-bookmark-export-row.is-selected { background: rgba(52,152,219,.28); }
+    .pm-bookmark-export-row label { flex: 1; padding: 4px 2px; overflow-wrap: anywhere; }
+    .pm-bookmark-export-toggle { flex: 0 0 22px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+    .pm-bookmark-export-toggle:disabled { visibility: hidden; }
+    .pm-bookmark-export-bracket { position: absolute; right: 3px; width: 14px; border: 2px solid #3498db; border-left: 0; pointer-events: none; }
+    .pm-bookmark-export-bracket button { position: absolute; right: -3px; width: 20px; height: 12px; border: 0; background: transparent; touch-action: none; cursor: ns-resize; pointer-events: auto; }
+    .pm-bookmark-export-bracket button:hover, .pm-bookmark-export-bracket button:focus-visible { background: rgba(52,152,219,.35); }
+    .pm-bookmark-export-bracket button:first-child { top: -6px; }
+    .pm-bookmark-export-bracket button:last-child { bottom: -6px; }
+    .pm-bookmark-export-options { padding-top: 6px; }
+    .pm-bookmark-export-results { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    .pm-bookmark-export-results > [data-export-count] { flex: 0 0 auto; }
+    .pm-bookmark-export-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pm-bookmark-export :is(button,input):disabled { opacity: .5; }
+    html[data-theme="dark"] .pm-bookmark-export { color-scheme: dark; }
     .pm-bookmarks-header-sep { width: 1px; height: 18px; margin: 0 2px; background: rgba(255,255,255,0.25); flex-shrink: 0; }
     #pmBookmarksWrapBtn.active-mode { background: #3498db; }
     /*Wrap toggle: long titles break onto extra lines instead of being
@@ -6234,6 +6281,35 @@
     }
     #pmLoadBarTip.visible { display: block; }
 
+    .pm-jpeg-dialog {
+      display: grid; grid-template-columns: minmax(0, 340px) minmax(260px, 360px);
+      gap: 18px; width: min(760px, 94vw); max-height: 92vh; overflow: auto; box-sizing: border-box;
+    }
+    .pm-jpeg-dialog > section { display: flex; flex-direction: column; min-width: 0; }
+    .pm-jpeg-preview-heading { margin: 0 0 8px; font-size: 15px; text-align: center; }
+    .pm-jpeg-preview-frame {
+      position: relative; flex: 1 1 auto; min-height: clamp(160px, 38vh, 320px); overflow: hidden;
+      background: #dce2e8; border: 1px solid #8888; border-radius: 6px;
+      cursor: grab; touch-action: none; user-select: none;
+    }
+    .pm-jpeg-preview-frame:active { cursor: grabbing; }
+    .pm-jpeg-preview-frame img { position: absolute; inset: 0 auto auto 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+    .pm-jpeg-preview-status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+    .pm-jpeg-preview-status:empty { display: none; }
+    .pm-jpeg-preview-nav { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+    .pm-jpeg-preview-nav button { min-width: 32px; padding: 4px; }
+    html[data-theme="dark"] .pm-jpeg-preview-frame { background: #181c22; }
+    html[data-theme="dark"] .pm-jpeg-preview-nav button { background: #333a44; border-color: #4a5058; }
+    .pm-jpeg-preview-nav button:disabled { opacity: .5; }
+    .pm-jpeg-dialog #jpegOk:hover { background: #2d86c3 !important; }
+    .pm-jpeg-dialog #jpegCancel:hover,
+    .pm-jpeg-preview-nav button:hover:not(:disabled) { background: #e7eef5 !important; }
+    html[data-theme="dark"] .pm-jpeg-dialog #jpegCancel:hover,
+    html[data-theme="dark"] .pm-jpeg-preview-nav button:hover:not(:disabled) { background: #3d4550 !important; }
+    @media (max-width: 620px) {
+      .pm-jpeg-dialog { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    }
+
     #loadingOverlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -8447,12 +8523,13 @@
           <button class="img-save-btn img-save-btn--compress img-save-btn--mid" onclick="if (!this.classList.contains('pm-compress-unavailable')) exportSelectedPages('compress')" title="Сжать PDF&#10;(уменьшить размер файла без потери качества)" aria-label="Сжать PDF" data-i18n-title="compressPdfHint" data-i18n-aria="compressPdf"><svg viewBox="0 0 48 48" width="20" height="20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8.92 8.714C8.495 7.39 9.476 6 10.867 6h26.266c1.391 0 2.372 1.39 1.947 2.714C37.9 12.4 36 19.09 36 24s1.9 11.6 3.08 15.286c.425 1.325-.556 2.714-1.947 2.714H10.867c-1.391 0-2.372-1.39-1.947-2.714C10.1 35.6 12 28.91 12 24S10.1 12.4 8.92 8.714ZM4 15c1.5 2 2 6 2 9s-.5 7-2 9"/><path d="M18 15.5h12M18 24h12m-12 8h4"/><path d="M44 15c-1.5 2-2 6-2 9s.5 6 2 9"/></svg></button>
           <button class="img-save-btn img-save-btn--encrypt img-save-btn--right" onclick="exportSelectedPages('encrypt')" title="Зашифровать паролем, который потребуется для открытия файла" aria-label="Зашифровать паролем" data-i18n-title="tipEncrypt" data-i18n-aria="encryptFileTooltip"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
         </div>
-        <div class="img-save-wrapper img-save-wrapper--multi img-save-wrapper--four">
+        <div class="img-save-wrapper img-save-wrapper--multi img-save-wrapper--four img-save-wrapper--five">
           <button id="saveBtn" onclick="savePDF()" class="save-btn compact-btn" title="Сохранить итоговый файл (S)" data-i18n-title="saveFinalFile"><span class="btn-ico">💾</span><span class="btn-label" data-i18n="save">Сохранить</span></button>
           <button class="img-save-btn img-save-btn--left" onclick="savePDF(true)" title="Сохранение файла в PDF, где страницы сохранены как изображения" aria-label="Сохранить как изображения" data-i18n-title="saveAsImagesHint" data-i18n-aria="saveAsImages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
           <button class="img-save-btn img-save-btn--split" onclick="savePDF('split')" title="Каждая страница — отдельный PDF-файл" aria-label="Сохранить по страницам" data-i18n-title="saveSplitPagesHint" data-i18n-aria="saveSplitPages"><svg viewBox="0 0 100 100" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M88.44,0.65C88.42,0.55,88.38,0.45,88.32,0.36C88.17,0.14,87.92,0,87.64,0h-8.75H29.22c-0.45,0-0.82,0.37-0.82,0.82v4.98h-4.8c-0.45,0-0.82,0.37-0.82,0.82v4.98h-4.8c-0.45,0-0.82,0.37-0.82,0.82v4.98h-4.8c-0.45,0-0.82,0.37-0.82,0.82v80.96c0,0.45,0.37,0.82,0.82,0.82H70.78c0.45,0,0.82-0.37,0.82-0.82v-4.98h4.8c0.45,0,0.82-0.37,0.82-0.82v-4.98h4.8c0.45,0,0.82-0.37,0.82-0.82v-4.98h4.8c0.45,0,0.82-0.37,0.82-0.82V9.57v-8.75C88.46,0.76,88.45,0.71,88.44,0.65zM86.82,1.64v5.95l-5.95-5.95H86.82zM69.96,98.36H13.18V19.04h3.98v74.34c0,0.45,0.37,0.82,0.82,0.82h51.99V98.36zM75.58,92.56H18.8V13.24h3.98v74.34c0,0.45,0.37,0.82,0.82,0.82H75.58V92.56zM81.2,86.76H24.42V7.44h3.98v74.34c0,0.45,0.37,0.82,0.82,0.82h51.99V86.76zM30.04,80.96V1.64H78.55l8.27,8.27v71.05H30.04z"/><path d="M79.77,15.99H37.09c-0.45,0-0.82,0.37-0.82,0.82c0,0.45,0.37,0.82,0.82,0.82h42.68c0.45,0,0.82-0.37,0.82-0.82C80.59,16.36,80.22,15.99,79.77,15.99z"/><path d="M79.77,25.37H37.09c-0.45,0-0.82,0.37-0.82,0.82c0,0.45,0.37,0.82,0.82,0.82h42.68c0.45,0,0.82-0.37,0.82-0.82C80.59,25.73,80.22,25.37,79.77,25.37z"/><path d="M79.77,34.74H37.09c-0.45,0-0.82,0.37-0.82,0.82c0,0.45,0.37,0.82,0.82,0.82h42.68c0.45,0,0.82-0.37,0.82-0.82C80.59,35.11,80.22,34.74,79.77,34.74z"/><path d="M79.77,44.11H37.09c-0.45,0-0.82,0.37-0.82,0.82c0,0.45,0.37,0.82,0.82,0.82h42.68c0.45,0,0.82-0.37,0.82-0.82C80.59,44.48,80.22,44.11,79.77,44.11z"/><path d="M79.77,53.49H37.09c-0.45,0-0.82,0.37-0.82,0.82s0.37,0.82,0.82,0.82h42.68c0.45,0,0.82-0.37,0.82-0.82S80.22,53.49,79.77,53.49z"/></svg></button>
           <button class="img-save-btn img-save-btn--compress img-save-btn--mid" onclick="if (!this.classList.contains('pm-compress-unavailable')) savePDF('compress')" title="Сжать PDF&#10;(уменьшить размер файла без потери качества)" aria-label="Сжать PDF" data-i18n-title="compressPdfHint" data-i18n-aria="compressPdf"><svg viewBox="0 0 48 48" width="20" height="20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8.92 8.714C8.495 7.39 9.476 6 10.867 6h26.266c1.391 0 2.372 1.39 1.947 2.714C37.9 12.4 36 19.09 36 24s1.9 11.6 3.08 15.286c.425 1.325-.556 2.714-1.947 2.714H10.867c-1.391 0-2.372-1.39-1.947-2.714C10.1 35.6 12 28.91 12 24S10.1 12.4 8.92 8.714ZM4 15c1.5 2 2 6 2 9s-.5 7-2 9"/><path d="M18 15.5h12M18 24h12m-12 8h4"/><path d="M44 15c-1.5 2-2 6-2 9s.5 6 2 9"/></svg></button>
           <button class="img-save-btn img-save-btn--encrypt img-save-btn--right" onclick="savePDF('encrypt')" title="Зашифровать паролем, который потребуется для открытия файла" aria-label="Зашифровать паролем" data-i18n-title="tipEncrypt" data-i18n-aria="encryptFileTooltip"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
+          <button class="img-save-btn img-save-btn--bookmarks" type="button" onclick="pmShowBookmarkExport()" data-bookmark-export-button title="Выгрузить разделы закладок отдельными файлами" aria-label="Сохранить из закладок" data-i18n-title="bookmarkExportTip" data-i18n-aria="bookmarkExportSave"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8v11l-4-3-4 3zM4 20h15M17 7v9m-3-3 3 3 3-3"/></svg></button>
         </div>
         <button id="mobileReadModeBtn" class="compact-btn" onclick="enterReadMode()" disabled title="Режим чтения" data-i18n-title="readMode"><span class="btn-ico"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span></button>
       </div>
@@ -9077,7 +9154,7 @@
        pinned to the left edge, fixed width, not repositionable or resizable.-->
   <div id="pmBookmarksPanel" class="pm-search-panel pm-bookmarks-panel" role="dialog" aria-hidden="true" aria-label="Закладки" data-i18n-aria="bookmarksPanel">
     <div class="pm-search-row pm-bookmarks-header">
-      <span class="pm-bookmarks-title" data-i18n="bookmarksPanel">Закладки</span>
+      <span class="pm-bookmarks-title" data-i18n="bookmarksPanel" data-i18n-title="bookmarksPanel" title="Закладки">Закладки</span>
       <div class="pm-bookmarks-header-actions">
         <button id="pmBookmarksExpandAllBtn" type="button" class="pm-search-icon-btn" title="Развернуть закладки" aria-label="Развернуть закладки" data-i18n-title="bookmarksExpandAll" data-i18n-aria="bookmarksExpandAll">
           <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 6 12 11 17 6"/><polyline points="7 13 12 18 17 13"/></svg>
@@ -9096,6 +9173,7 @@
         <button id="pmBookmarksWrapBtn" type="button" class="pm-search-icon-btn" title="Перенос длинных имён закладок на следующую строку" aria-label="Перенос длинных имён закладок на следующую строку" aria-pressed="false" data-i18n-title="bookmarksWrapNames" data-i18n-aria="bookmarksWrapNames">
           <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M3 18h13a3 3 0 0 0 0-6"/><polyline points="13 15 10 18 13 21"/></svg>
         </button>
+        <button type="button" class="pm-search-icon-btn" onclick="pmShowBookmarkExport()" data-bookmark-export-button title="Выгрузить разделы закладок отдельными файлами" aria-label="Сохранить из закладок" data-i18n-title="bookmarkExportTip" data-i18n-aria="bookmarkExportSave"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8v11l-4-3-4 3zM4 20h15M17 7v9m-3-3 3 3 3-3"/></svg></button>
       </div>
       <button id="pmBookmarksCloseBtn" type="button" title="Закрыть (Esc)" aria-label="Закрыть закладки" data-i18n-title="searchClose" data-i18n-aria="bookmarksClose">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -9113,7 +9191,9 @@
     <button type="button" data-action="rename"><span class="ctx-label" data-i18n="bookmarksRename">Переименовать</span></button>
     <button type="button" data-action="delete"><span class="ctx-label" data-i18n="bookmarksDelete">Удалить</span></button>
     <button type="button" data-action="link"><span class="ctx-label" data-i18n="bookmarksLinkCurrent">Связать с текущим местом</span></button>
+    <button type="button" data-action="select-section-pages"><span class="ctx-label" data-i18n="bookmarksSelectSectionPages">Выделить страницы</span></button>
     <hr>
+    <button type="button" data-action="bookmark-export" title="Выгрузить разделы закладок отдельными файлами" data-i18n-title="bookmarkExportTip"><span class="ctx-label" data-i18n="bookmarkExportSave">Сохранить из закладок</span></button>
     <div class="pm-bookmarks-fmt-row">
       <button type="button" class="pm-bookmarks-fmt-btn pm-bookmarks-fmt-bold" data-format="bold" title="Жирный" data-i18n-title="peBold" data-i18n="peBoldLetter">Ж</button>
       <button type="button" class="pm-bookmarks-fmt-btn pm-bookmarks-fmt-italic" data-format="italic" title="Курсив" data-i18n-title="peItalic" data-i18n="peItalicLetter">К</button>
@@ -10333,6 +10413,21 @@
         bookmarksAdd: 'Добавить закладку', bookmarksDeleteBtn: 'Удалить закладку',
         bookmarksExpandAll: 'Развернуть закладки', bookmarksCollapseAll: 'Свернуть закладки',
         bookmarksWrapNames: 'Перенос длинных имён закладок на следующую строку',
+        bookmarkExportSave: 'Сохранить из закладок',
+        bookmarkExportTip: 'Выгрузить разделы закладок отдельными файлами',
+        bookmarkExportTabs: 'Открыть во вкладках',
+        bookmarkExportTabsTip: 'Выбранные разделы будут открыты в новых вкладках вместо сохранения как документы',
+        bookmarkExportNone: 'В документе нет закладок, по которым можно выделить разделы.',
+        bookmarkExportCount: 'Результатов: {n}',
+        bookmarksSelectSectionPages: 'Выделить страницы',
+        bookmarkExportAll: 'Выбрать все',
+        bookmarkExportAllLevels: 'Все закладки',
+        bookmarkExportLevel: 'Закладки {n} уровня',
+        bookmarkExportSelectLevel: 'Уровень закладок',
+        bookmarkExportHelp: 'Отметьте разделы. Потяните верхний или нижний край скобки, чтобы сохранить охваченные разделы одним PDF.',
+        bookmarkExportToggle: 'Свернуть или раскрыть вложенные закладки',
+        bookmarkExportTop: 'Верхняя граница группы',
+        bookmarkExportBottom: 'Нижняя граница группы',
         bookmarksGoTo: 'Перейти к закладке', bookmarksRename: 'Переименовать', bookmarksDelete: 'Удалить',
         bookmarksLinkCurrent: 'Связать с текущим местом',
         bookmarksConfirmLink: 'Связать эту закладку с текущим положением в документе?',
@@ -10582,6 +10677,9 @@
         imgSaveExportTitle: 'Экспорт как изображение',
         imgSaveSaveTitle: 'Сохранить как изображение',
         imgSaveJpegTitle: 'Качество JPEG',
+        imgSavePreview: 'Предпросмотр',
+        imgSaveOpenNewTab: 'Открыть в новой вкладке',
+        imgSaveTabsTip: 'Открыть PDF с изображениями в новой вкладке вместо сохранения на диск',
         imgSavePages: 'Страниц: {n}',
         imgSaveDpi: 'Разрешение (DPI):',
         imgSaveDpiHint: 'Меньше DPI — меньше файл, ниже детализация',
@@ -10886,6 +10984,21 @@
         bookmarksAdd: 'Add bookmark', bookmarksDeleteBtn: 'Delete bookmark',
         bookmarksExpandAll: 'Expand bookmarks', bookmarksCollapseAll: 'Collapse bookmarks',
         bookmarksWrapNames: 'Wrap long bookmark names to the next line',
+        bookmarkExportSave: 'Save from bookmarks',
+        bookmarkExportTip: 'Export bookmark sections as separate files',
+        bookmarkExportTabs: 'Open in tabs',
+        bookmarkExportTabsTip: 'Open selected sections in new tabs instead of saving them as documents',
+        bookmarkExportNone: 'This document has no bookmarks that define exportable sections.',
+        bookmarkExportCount: 'Outputs: {n}',
+        bookmarksSelectSectionPages: 'Select pages',
+        bookmarkExportAll: 'Select all',
+        bookmarkExportAllLevels: 'All bookmarks',
+        bookmarkExportLevel: 'Level {n} bookmarks',
+        bookmarkExportSelectLevel: 'Bookmark level',
+        bookmarkExportHelp: 'Select sections. Drag the top or bottom of a bracket to export the enclosed sections as one PDF.',
+        bookmarkExportToggle: 'Collapse or expand nested bookmarks',
+        bookmarkExportTop: 'Top of the group',
+        bookmarkExportBottom: 'Bottom of the group',
         bookmarksGoTo: 'Go to bookmark', bookmarksRename: 'Rename', bookmarksDelete: 'Delete',
         bookmarksLinkCurrent: 'Link to current position',
         bookmarksConfirmLink: 'Link this bookmark to the current position in the document?',
@@ -11135,6 +11248,9 @@
         imgSaveExportTitle: 'Export as image',
         imgSaveSaveTitle: 'Save as image',
         imgSaveJpegTitle: 'JPEG quality',
+        imgSavePreview: 'Preview',
+        imgSaveOpenNewTab: 'Open in a new tab',
+        imgSaveTabsTip: 'Open the image PDF in a new tab instead of saving it to disk',
         imgSavePages: 'Pages: {n}',
         imgSaveDpi: 'Resolution (DPI):',
         imgSaveDpiHint: 'Lower DPI — smaller file, less detail',
@@ -11439,6 +11555,21 @@
         bookmarksAdd: 'Añadir marcador', bookmarksDeleteBtn: 'Eliminar marcador',
         bookmarksExpandAll: 'Expandir marcadores', bookmarksCollapseAll: 'Contraer marcadores',
         bookmarksWrapNames: 'Ajustar nombres largos de marcadores a la siguiente línea',
+        bookmarkExportSave: 'Guardar desde marcadores',
+        bookmarkExportTip: 'Exportar secciones de marcadores como archivos separados',
+        bookmarkExportTabs: 'Abrir en pestañas',
+        bookmarkExportTabsTip: 'Abrir las secciones seleccionadas en pestañas nuevas en vez de guardarlas como documentos',
+        bookmarkExportNone: 'El documento no tiene marcadores que definan secciones exportables.',
+        bookmarkExportCount: 'Resultados: {n}',
+        bookmarksSelectSectionPages: 'Seleccionar páginas',
+        bookmarkExportAll: 'Seleccionar todo',
+        bookmarkExportAllLevels: 'Todos los marcadores',
+        bookmarkExportLevel: 'Marcadores de nivel {n}',
+        bookmarkExportSelectLevel: 'Nivel de marcadores',
+        bookmarkExportHelp: 'Selecciona las secciones. Arrastra un extremo del corchete para exportar las secciones incluidas en un PDF.',
+        bookmarkExportToggle: 'Contraer o expandir marcadores anidados',
+        bookmarkExportTop: 'Límite superior del grupo',
+        bookmarkExportBottom: 'Límite inferior del grupo',
         bookmarksGoTo: 'Ir al marcador', bookmarksRename: 'Renombrar', bookmarksDelete: 'Eliminar',
         bookmarksLinkCurrent: 'Vincular a la posición actual',
         bookmarksConfirmLink: '¿Vincular este marcador a la posición actual del documento?',
@@ -11688,6 +11819,9 @@
         imgSaveExportTitle: 'Exportar como imagen',
         imgSaveSaveTitle: 'Guardar como imagen',
         imgSaveJpegTitle: 'Calidad JPEG',
+        imgSavePreview: 'Vista previa',
+        imgSaveOpenNewTab: 'Abrir en una pestaña nueva',
+        imgSaveTabsTip: 'Abrir el PDF de imágenes en una pestaña nueva en vez de guardarlo en el disco',
         imgSavePages: 'Páginas: {n}',
         imgSaveDpi: 'Resolución (DPI):',
         imgSaveDpiHint: 'Menos DPI — archivo más pequeño, menos detalle',
@@ -12037,6 +12171,21 @@
         bookmarksExpandAll: '展开所有书签',
         bookmarksCollapseAll: '折叠所有书签',
         bookmarksWrapNames: '过长的书签名称自动换行',
+        bookmarkExportSave: '按书签保存',
+        bookmarkExportTip: '将书签章节导出为单独的文件',
+        bookmarkExportTabs: '在标签页中打开',
+        bookmarkExportTabsTip: '在新标签页中打开选定章节，而不是将其保存为文档',
+        bookmarkExportNone: '此文档没有可用于导出章节的书签。',
+        bookmarkExportCount: '输出数量：{n}',
+        bookmarksSelectSectionPages: '选择页面',
+        bookmarkExportAll: '全选',
+        bookmarkExportAllLevels: '所有书签',
+        bookmarkExportLevel: '第 {n} 级书签',
+        bookmarkExportSelectLevel: '书签级别',
+        bookmarkExportHelp: '选择章节。拖动方括号的上端或下端，可将框住的章节导出为一个 PDF。',
+        bookmarkExportToggle: '折叠或展开嵌套书签',
+        bookmarkExportTop: '分组上边界',
+        bookmarkExportBottom: '分组下边界',
         bookmarksGoTo: '跳转到书签',
         bookmarksRename: '重命名',
         bookmarksDelete: '删除',
@@ -12308,6 +12457,9 @@
         imgSaveExportTitle: '导出为图片',
         imgSaveSaveTitle: '另存为图片',
         imgSaveJpegTitle: 'JPEG 质量',
+        imgSavePreview: '预览',
+        imgSaveOpenNewTab: '在新标签页中打开',
+        imgSaveTabsTip: '在新标签页中打开图像 PDF，而不是保存到磁盘',
         imgSavePages: '页数：{n}',
         imgSaveDpi: '分辨率 (DPI)：',
         imgSaveDpiHint: '较低的 DPI — 文件更小，细节更少',
@@ -13352,6 +13504,7 @@
       // empty "new document" tab (which shows it) to one with pages restored
       // the pages but left it standing above them.
       if (pdfDoc && dropZone.style.display !== 'none') dropZone.style.display = 'none';
+      pmSyncBookmarkExportButtons();
       const disabledByLoading = isLoading;
       const noDocument = !pdfDoc;
       const baseDisabled = disabledByLoading || noDocument;
@@ -13777,6 +13930,7 @@
       // static hint from data-i18n-title - if size estimates were already
       // cached, put them right back (in the new language) instead of losing them.
       if (typeof pmRefreshAllCompressEstimateTooltips === 'function') pmRefreshAllCompressEstimateTooltips();
+      pmSyncBookmarkExportButtons();
       document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
         const key = el.getAttribute('data-i18n-aria');
         if (key) el.setAttribute('aria-label', t(key));
@@ -14220,7 +14374,7 @@
         selectedPages.has(idx) && !markedForDeletion.has(idx));
     }
 
-    async function buildExportPdfBytes(indicesToExport) {
+    async function buildExportPdfBytes(indicesToExport, outline = null) {
       const newDoc = await PDFLib.PDFDocument.create();
       const copied = await newDoc.copyPages(pdfDoc, indicesToExport);
       copied.forEach(p => newDoc.addPage(p));
@@ -14231,7 +14385,12 @@
       // doubles here as the export-a-subset case: bookmarks pointing at an
       // exported page follow it into the new file (remapped), others are
       // pruned since their target isn't in the export at all.
-      if (typeof pmBookmarksMigrateOnReorder === 'function') {
+      if (outline) {
+        const indexMap = new Map(indicesToExport.map((oldIndex, newIndex) => [oldIndex, newIndex]));
+        const exported = [];
+        pmAppendMergedTabOutline(outline, indexMap, exported);
+        if (exported.length) pmWriteOutlineTree(newDoc, exported);
+      } else if (typeof pmBookmarksMigrateOnReorder === 'function') {
         await pmBookmarksMigrateOnReorder(pdfDoc, newDoc, indicesToExport, copied);
       }
       let outDoc = await peFlattenEditorObjectsIntoDoc(newDoc, indicesToExport);
@@ -33751,6 +33910,14 @@
     // image (without text objects, etc.). The quality is set by scale and jpegQuality.
     // progressLabel - text for the loading indicator; opts.silent - without indicator;
     // opts.pageRange - [start, end] (1-based) for partial rasterization.
+    function renderImagePdfPage(page, scale) {
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      return { canvas, task: page.render({ canvasContext: canvas.getContext('2d'), viewport }) };
+    }
+
     async function rasterizePdfBytesToImagePdf(srcBytes, scale, progressLabel, jpegQuality, opts) {
       opts = opts || {};
       const RScale = scale || 2.0;
@@ -33765,11 +33932,8 @@
         const iEnd = pageRange ? Math.min(pageRange[1], n) : n;
         for (let i = iStart; i <= iEnd; i++) {
           const page = await doc.getPage(i);
-          const viewport = page.getViewport({ scale: RScale });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          const { canvas, task } = renderImagePdfPage(page, RScale);
+          await task.promise;
           const jpgUrl = canvas.toDataURL('image/jpeg', q);
           const b64 = jpgUrl.split(',')[1];
           const bin = atob(b64);
@@ -33822,8 +33986,228 @@
       return suggestedName;
     }
 
-    function showImageSaveOptionsDialog(srcBytes, pageCount, title) {
+    function pmReadImageOutputOptions() {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem('pmImageOutputOptions')); } catch (_) {}
+      const dpi = saved?.dpi;
+      const quality = saved?.quality;
+      const openTabs = pmTabsEnabled() && saved?.openTabs === true;
+      return {
+        dpi: Number.isInteger(dpi) && dpi >= MIN_RASTER_DPI && dpi <= MAX_RASTER_DPI &&
+          (dpi - MIN_RASTER_DPI) % 12 === 0 ? dpi : DEFAULT_RASTER_DPI,
+        quality: Number.isInteger(quality) && quality >= 40 && quality <= 100 ? quality : 92,
+        openTabs,
+        encrypt: !openTabs && saved?.encrypt === true
+      };
+    }
 
+    function pmRememberImageOutputOptions(options) {
+      try {
+        localStorage.setItem('pmImageOutputOptions', JSON.stringify({
+          dpi: options.dpi, quality: Math.round(options.jpegQuality * 100),
+          openTabs: options.openTabs, encrypt: !!options.encryptPassword
+        }));
+      } catch (_) {}
+    }
+
+    function pmImagePreviewStartPage(indices) {
+      const byIndex = new Map(indices.map((index, i) => [index, i + 1]));
+      const viewport = scrollContainer.getBoundingClientRect();
+      const x = (viewport.left + viewport.right) / 2;
+      const y = (viewport.top + viewport.bottom) / 2;
+      let distance = Infinity, number = 1;
+      for (const card of pagesContainer.querySelectorAll('.page[data-index]')) {
+        const candidate = byIndex.get(Number(card.dataset.index));
+        if (!candidate || card.style.display === 'none') continue;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const dx = Math.max(rect.left - x, 0, x - rect.right);
+        const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+        const score = dx * dx + dy * dy;
+        if (score < distance) {
+          distance = score;
+          number = candidate;
+        }
+      }
+      return number;
+    }
+
+    async function pmOpenGeneratedPdfAsTab(bytes, name, originId) {
+      if (!pmCanAddTab()) { pmAlertNoRoomForTab(); return false; }
+      if (pmPar.on) {
+        pmCaptureActive();
+        pmParTeardown();
+        await pmActivateStandard(originId, true, true);
+      }
+      const before = pmTabs.length;
+      await pmOpenOneFileAsTab(new File([bytes], name, { type: 'application/pdf' }), null);
+      if (pmTabs.length === before || !pdfDoc) return false;
+      pmUnsavedNewDoc = true;
+      setDocumentDirty(true);
+      pmCaptureActive();
+      pmRenderBar();
+      return true;
+    }
+
+    async function pmOutputImagePdfInTab(bytes, options, name, progress) {
+      const originId = pmActiveId;
+      if (!pmCanAddTab()) { pmAlertNoRoomForTab(); return; }
+      showLoading(progress);
+      try {
+        const output = await rasterizePdfBytesToImagePdf(bytes, options.scale, progress, options.jpegQuality);
+        hideLoading();
+        if (await pmOpenGeneratedPdfAsTab(output, name, originId)) pmRememberImageOutputOptions(options);
+      } catch (error) {
+        console.error(error);
+        alert(t('alertSaveError'));
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function pmImagePreviewOffset(offset, frameSize, imageSize) {
+      return imageSize <= frameSize ? (frameSize - imageSize) / 2
+        : Math.min(0, Math.max(frameSize - imageSize, offset));
+    }
+
+    function pmInitImageSavePreview(box, bytes, pageCount, getScale, getQuality, startPage) {
+      const frame = box.querySelector('.pm-jpeg-preview-frame');
+      const img = frame.querySelector('img');
+      const status = frame.querySelector('[role=status]');
+      const previous = box.querySelector('[data-jpeg-prev]');
+      const next = box.querySelector('[data-jpeg-next]');
+      const pageLabel = box.querySelector('[data-jpeg-page]');
+      const zoomLabel = box.querySelector('[data-jpeg-zoom]');
+      let pageNumber = 1;
+      let loadingTask, renderTask, cache, timer, drag;
+      let generation = 0, width = 0, height = 0, zoom = 1, x = 0, y = 0;
+
+      function position() {
+        x = pmImagePreviewOffset(x, frame.clientWidth, width * zoom);
+        y = pmImagePreviewOffset(y, frame.clientHeight, height * zoom);
+        img.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+        zoomLabel.textContent = Math.round(zoom * 100) + '%';
+      }
+
+      function center() {
+        zoom = 1;
+        x = (frame.clientWidth - width) / 2;
+        y = (frame.clientHeight - height) / 2;
+        position();
+      }
+
+      async function render(token) {
+        const number = pageNumber;
+        const scale = getScale();
+        const quality = getQuality();
+        try {
+          if (!loadingTask) loadingTask = pdfjsLib.getDocument({ data: bytes.slice() });
+          const doc = await loadingTask.promise;
+          if (token !== generation) return;
+          if (!cache || cache.number !== number || cache.scale !== scale) {
+            const page = await doc.getPage(number);
+            if (token !== generation) return;
+            const { canvas, task } = renderImagePdfPage(page, scale);
+            renderTask = task;
+            try { await task.promise; }
+            finally { if (renderTask === task) renderTask = null; }
+            if (token !== generation) return;
+            cache = { canvas, number, scale };
+          }
+          const { canvas } = cache;
+          const jpeg = canvas.toDataURL('image/jpeg', quality);
+          if (!jpeg.startsWith('data:image/jpeg')) throw new Error('JPEG preview could not be encoded');
+          const wasHidden = img.hidden;
+          const changedSize = width !== canvas.width || height !== canvas.height;
+          if (changedSize && !wasHidden) {
+            // Keep the part being inspected approximately centered after a DPI change.
+            x = frame.clientWidth / 2 - (frame.clientWidth / 2 - x) * canvas.width / width;
+            y = frame.clientHeight / 2 - (frame.clientHeight / 2 - y) * canvas.height / height;
+          }
+          width = canvas.width;
+          height = canvas.height;
+          img.width = width;
+          img.height = height;
+          img.src = jpeg;
+          img.hidden = false;
+          status.textContent = '';
+          if (wasHidden) center();
+          else position();
+        } catch (error) {
+          if (token !== generation) return;
+          console.error(error);
+          status.textContent = '—';
+          img.hidden = true;
+        }
+      }
+
+      function refresh(delay = 160) {
+        clearTimeout(timer);
+        const token = ++generation;
+        renderTask?.cancel();
+        if (!pageCount) { status.textContent = '—'; return; }
+        if (img.hidden) status.textContent = t('loadingPreparing');
+        timer = setTimeout(() => { void render(token); }, delay);
+      }
+
+      function showPage(number) {
+        pageNumber = number;
+        previous.disabled = number <= 1;
+        next.disabled = number >= pageCount;
+        pageLabel.textContent = pageCount ? t('wmPreviewPage', { n: number, total: pageCount }) : '—';
+        img.hidden = true;
+        center();
+        refresh(0);
+      }
+
+      previous.onclick = () => showPage(pageNumber - 1);
+      next.onclick = () => showPage(pageNumber + 1);
+      frame.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || img.hidden) return;
+        event.preventDefault();
+        drag = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y };
+        frame.setPointerCapture(event.pointerId);
+      });
+      frame.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        x = event.clientX - drag.x;
+        y = event.clientY - drag.y;
+        position();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+        frame.addEventListener(type, event => { if (drag?.id === event.pointerId) drag = null; });
+      });
+      frame.addEventListener('wheel', event => {
+        if (img.hidden || !event.deltaY) return;
+        event.preventDefault();
+        const nextZoom = Math.min(5, Math.max(.15, zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        const bounds = frame.getBoundingClientRect();
+        const px = event.clientX - bounds.left, py = event.clientY - bounds.top;
+        x = px - (px - x) * nextZoom / zoom;
+        y = py - (py - y) * nextZoom / zoom;
+        zoom = nextZoom;
+        position();
+      }, { passive: false });
+      const observer = new ResizeObserver(position);
+      observer.observe(frame);
+      showPage(Math.max(1, Math.min(startPage, pageCount)));
+
+      return {
+        refresh,
+        dispose() {
+          generation++;
+          clearTimeout(timer);
+          observer.disconnect();
+          renderTask?.cancel();
+          if (loadingTask) Promise.resolve(loadingTask.destroy()).catch(() => {});
+          cache = null;
+          img.removeAttribute('src');
+        }
+      };
+    }
+
+    function showImageSaveOptionsDialog(srcBytes, pageCount, title, startPage = 1) {
+      const saved = pmReadImageOutputOptions();
       return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay-active';
@@ -33831,26 +34215,25 @@
           'position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;' +
           'justify-content:center;z-index:100001;';
         const box = document.createElement('div');
-        box.className = 'pm-modal-box';
+        box.className = 'pm-modal-box pm-jpeg-dialog';
         box.style.cssText =
-          'background:#fff;border-radius:12px;padding:24px 28px;max-width:92vw;min-width:320px;' +
-          'box-shadow:0 10px 30px rgba(0,0,0,0.3);';
+          'background:#fff;border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,0.3);';
         box.innerHTML =
-          `<div style="font-size:17px;color:#2c3e50;margin-bottom:6px;font-weight:600;">${escapeHtml(title || t('imgSaveJpegTitle'))}</div>` +
+          `<div><div style="font-size:17px;color:#2c3e50;margin-bottom:6px;font-weight:600;">${escapeHtml(title || t('imgSaveJpegTitle'))}</div>` +
           `<div id="jpegPageInfo" style="font-size:13px;color:#666;margin-bottom:18px;">${escapeHtml(t('imgSavePages', { n: pageCount }))}</div>` +
           '<label style="display:block;font-size:14px;color:#444;margin-bottom:8px;">' + escapeHtml(t('imgSaveDpi')) + ' ' +
-            `<span id="jpegDpiVal">${DEFAULT_RASTER_DPI}</span></label>` +
+            `<span id="jpegDpiVal">${saved.dpi}</span></label>` +
           `<input id="jpegDpiSlider" type="range" min="${MIN_RASTER_DPI}" max="${MAX_RASTER_DPI}" ` +
-            `value="${DEFAULT_RASTER_DPI}" step="12" style="width:100%;margin-bottom:4px;">` +
+            `value="${saved.dpi}" step="12" style="width:100%;margin-bottom:4px;">` +
           '<div style="font-size:12px;color:#888;margin-bottom:14px;">' + escapeHtml(t('imgSaveDpiHint')) + '</div>' +
           '<label style="display:block;font-size:14px;color:#444;margin-bottom:8px;">' + escapeHtml(t('imgSaveQuality')) + ' ' +
-            '<span id="jpegQualityVal">92</span>%</label>' +
-          '<input id="jpegQualitySlider" type="range" min="40" max="100" value="92" step="1" ' +
+            `<span id="jpegQualityVal">${saved.quality}</span>%</label>` +
+          `<input id="jpegQualitySlider" type="range" min="40" max="100" value="${saved.quality}" step="1" ` +
             'style="width:100%;margin-bottom:14px;">' +
           '<div style="font-size:14px;color:#444;margin-bottom:20px;"><span id="jpegSizeLabel">' + escapeHtml(t('imgSaveFileSize')) + '</span> ' +
             '<strong id="jpegSizeEst">' + escapeHtml(t('imgSaveEstimating')) + '</strong></div>' +
           '<label id="jpegEncryptToggle" style="display:flex;align-items:center;gap:8px;' +
-            'font-size:14px;color:#444;margin-bottom:14px;cursor:pointer;">' +
+            'font-size:15px;color:#444;margin-bottom:14px;cursor:pointer;">' +
             '<input type="checkbox" id="jpegEncryptCheck">' +
             '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -33860,12 +34243,26 @@
             `placeholder="${escapeHtml(t('encryptPwdPlaceholder'))}" ` +
             'style="display:none;width:100%;box-sizing:border-box;padding:10px 12px;font-size:14px;' +
               'border:1px solid #ccc;border-radius:6px;margin-bottom:14px;">' +
+          `<label class="pm-jpeg-output-tabs" title="${escapeHtml(t('imgSaveTabsTip'))}"
+            style="display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:14px;">
+            <input id="jpegOpenTabs" type="checkbox"> ${escapeHtml(t('imgSaveOpenNewTab'))}</label>` +
           '<div style="display:flex;gap:12px;justify-content:center;">' +
             '<button id="jpegOk" style="padding:10px 28px;border:none;border-radius:6px;background:#3498db;' +
               'color:#fff;font-weight:bold;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveContinue')) + '</button>' +
             '<button id="jpegCancel" style="padding:10px 28px;border:1px solid #ccc;border-radius:6px;' +
               'background:#fff;color:#333;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveCancel')) + '</button>' +
-          '</div>';
+          '</div></div>' +
+          `<section>
+            <h3 class="pm-jpeg-preview-heading">${escapeHtml(t('imgSavePreview'))} <span data-jpeg-zoom>100%</span></h3>
+            <div class="pm-jpeg-preview-frame">
+              <img alt="" draggable="false" hidden><span class="pm-jpeg-preview-status" role="status"></span>
+            </div>
+            <div class="pm-jpeg-preview-nav">
+              <button type="button" class="pm-wm-cancel" data-jpeg-prev aria-label="${escapeHtml(t('wmPreviewPage', { n: '‹', total: pageCount }))}">‹</button>
+              <span data-jpeg-page></span>
+              <button type="button" class="pm-wm-cancel" data-jpeg-next aria-label="${escapeHtml(t('wmPreviewPage', { n: '›', total: pageCount }))}">›</button>
+            </div>
+          </section>`;
         overlay.appendChild(box);
         document.body.appendChild(overlay);
 
@@ -33876,22 +34273,34 @@
         const sizeEl = box.querySelector('#jpegSizeEst');
         const encryptCheck = box.querySelector('#jpegEncryptCheck');
         const encryptPwdInput = box.querySelector('#jpegEncryptPwd');
-        encryptCheck.onchange = () => {
+        const openTabs = box.querySelector('#jpegOpenTabs');
+        encryptCheck.checked = saved.encrypt;
+        openTabs.checked = saved.openTabs;
+        function updateOutputModes() {
+          openTabs.disabled = encryptCheck.checked || !pmTabsEnabled();
+          encryptCheck.disabled = openTabs.checked;
           encryptPwdInput.style.display = encryptCheck.checked ? 'block' : 'none';
           encryptPwdInput.style.borderColor = '#ccc';
-          if (encryptCheck.checked) setTimeout(() => { try { encryptPwdInput.focus(); } catch (_) {} }, 0);
+        }
+        encryptCheck.onchange = () => {
+          updateOutputModes();
+          if (encryptCheck.checked) encryptPwdInput.focus();
         };
+        openTabs.onchange = updateOutputModes;
+        updateOutputModes();
         let estimateToken = 0;
         let debounceTimer = null;
         let closed = false;
 
         const getScale = () => dpiToPdfScale(parseInt(dpiSlider.value, 10));
         const getQuality = () => parseInt(qualitySlider.value, 10) / 100;
+        const preview = pmInitImageSavePreview(box, srcBytes, pageCount, getScale, getQuality, startPage);
 
         const close = (result) => {
           if (closed) return;
           closed = true;
           clearTimeout(debounceTimer);
+          preview.dispose();
           document.removeEventListener('keydown', onKey, true);
           document.body.removeChild(overlay);
           resolve(result);
@@ -33924,10 +34333,12 @@
 
         qualitySlider.oninput = () => {
           qualityVal.textContent = qualitySlider.value;
+          preview.refresh();
           scheduleEstimate();
         };
         dpiSlider.oninput = () => {
           dpiVal.textContent = dpiSlider.value;
+          preview.refresh();
           scheduleEstimate();
         };
 
@@ -33942,6 +34353,7 @@
             jpegQuality: getQuality(),
             scale: dpiToPdfScale(dpi),
             dpi,
+            openTabs: openTabs.checked,
             encryptPassword: encryptCheck.checked ? encryptPwdInput.value : null
           });
         };
@@ -34491,21 +34903,20 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
+      let imageSourceBytes, imageOptions;
 
       if (asImage) {
+        const startPage = pmImagePreviewStartPage(indicesToExport);
         showLoading(t('loadingPreparing'));
         try {
-          const previewDoc = await PDFLib.PDFDocument.create();
-          const copiedPreview = await previewDoc.copyPages(pdfDoc, indicesToExport);
-          copiedPreview.forEach(p => previewDoc.addPage(p));
-          const previewBytes = await previewDoc.save();
+          imageSourceBytes = await buildExportPdfBytes(indicesToExport);
           hideLoading();
-          const opts = await showImageSaveOptionsDialog(
-            previewBytes, indicesToExport.length, t('imgSaveExportTitle'));
-          if (!opts) return;
-          jpegQuality = opts.jpegQuality;
-          rasterScale = opts.scale;
-          encryptPassword = opts.encryptPassword || null;
+          imageOptions = await showImageSaveOptionsDialog(
+            imageSourceBytes, indicesToExport.length, t('imgSaveExportTitle'), startPage);
+          if (!imageOptions) return;
+          jpegQuality = imageOptions.jpegQuality;
+          rasterScale = imageOptions.scale;
+          encryptPassword = imageOptions.encryptPassword;
         } catch (e) {
           hideLoading();
           console.error(e);
@@ -34518,6 +34929,9 @@
       }
 
       let suggestedName = buildExportFileName(indicesToExport);
+      if (imageOptions?.openTabs) {
+        return pmOutputImagePdfInTab(imageSourceBytes, imageOptions, suggestedName, t('loadingExportPagesAsImages'));
+      }
 
       if (pmTabsEnabled() && pmActiveId != null) pmCaptureActive();
 
@@ -34533,7 +34947,7 @@
 
       let compressBeforeSize = null, compressChangedCount = 0;
       try {
-        let bytes = await buildExportPdfBytes(indicesToExport);
+        let bytes = imageSourceBytes || await buildExportPdfBytes(indicesToExport);
         if (asImage) {
           showLoading(t('loadingPreparingImages'));
           bytes = await rasterizePdfBytesToImagePdf(
@@ -34573,6 +34987,7 @@
           a.click();
           URL.revokeObjectURL(url);
         }
+        if (imageOptions) pmRememberImageOutputOptions(imageOptions);
         if (compressOnly) {
           if (compressChangedCount > 0) {
             alert(t('compressPdfResult', { before: formatBytes(compressBeforeSize), after: formatBytes(bytes.length) }));
@@ -34969,20 +35384,25 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
+      let imageSourceBytes, imageOptions;
 
       if (asImage) {
         showLoading(t('loadingPreparing'));
-        let previewBytes;
         try {
           pmCaptureActive();
-          previewBytes = await buildBytesForSave(true);
-          const pageCount = pdfDoc.getPageCount() - markedForDeletion.size;
+          const keep = pdfDoc.getPageIndices().filter(page => !markedForDeletion.has(page));
+          const pageCount = keep.length;
+          const startPage = pmImagePreviewStartPage(keep);
+          if (markedForDeletion.size && pageCount) imageSourceBytes = await buildExportPdfBytes(keep);
+          else if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
+            imageSourceBytes = await peBuildFlattenedPdfBytes(pdfDoc);
+          } else imageSourceBytes = await buildBytesForSave(true);
           hideLoading();
-          const opts = await showImageSaveOptionsDialog(previewBytes, pageCount, t('imgSaveSaveTitle'));
-          if (!opts) return;
-          jpegQuality = opts.jpegQuality;
-          rasterScale = opts.scale;
-          encryptPassword = opts.encryptPassword || null;
+          imageOptions = await showImageSaveOptionsDialog(imageSourceBytes, pageCount, t('imgSaveSaveTitle'), startPage);
+          if (!imageOptions) return;
+          jpegQuality = imageOptions.jpegQuality;
+          rasterScale = imageOptions.scale;
+          encryptPassword = imageOptions.encryptPassword;
         } catch (e) {
           hideLoading();
           console.error(e);
@@ -34996,6 +35416,9 @@
 
       // The default name is with the extension .pdf
       let suggestedName = suggestPdfSaveFileName(currentFileName);
+      if (imageOptions?.openTabs) {
+        return pmOutputImagePdfInTab(imageSourceBytes, imageOptions, suggestedName, t('loadingSavingPagesAsImages'));
+      }
 
       if (pmTabsEnabled() && pmActiveId != null) pmCaptureActive();
 
@@ -35047,7 +35470,9 @@
         }
 
         let bytes;
-        if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
+        if (imageSourceBytes) {
+          bytes = imageSourceBytes;
+        } else if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
           bytes = await peBuildFlattenedPdfBytes(pdfDoc);
         } else {
           bytes = await pdfDoc.save();
@@ -35094,6 +35519,8 @@
           a.click();
           URL.revokeObjectURL(url);
         }
+
+        if (imageOptions) pmRememberImageOutputOptions(imageOptions);
 
         // We update the preview ONLY if the pages were actually deleted when saving.
         // If nothing was deleted, the composition of the pages has not changed, re-rendering is not needed.
@@ -40743,9 +41170,9 @@ function pmMinTabWidth() {
 
 // Will another tab fit at least the minimum width (4 letters)? On a touch
 // screen the bar scrolls - there it is the number of documents that counts.
-function pmCanAddTab() {
-  if (isTouchDevice) return pmTabs.length < PM_TOUCH_TABS_MAX;
-  const n = pmTabs.length + 1;
+function pmCanAddTab(count = 1) {
+  const n = pmTabs.length + count;
+  if (isTouchDevice) return n <= PM_TOUCH_TABS_MAX;
   const w = pmComputeWidth(n, pmAvailWidth());
   return w >= pmMinTabWidth();
 }
@@ -43011,6 +43438,7 @@ function pmBookmarksRenderRenameInput(row, node) {
 function pmBookmarksRenderList(flatItems) {
   const list = document.getElementById('pmBookmarksList');
   if (!list) return;
+  pmSyncBookmarkExportButtons();
   // Only the row elements are rebuilt - #pmBookmarksInsertLine lives inside
   // this same container (so its drag-time positioning can be relative to
   // it) and must survive every render. Self-healing rather than relying on
@@ -43293,6 +43721,547 @@ async function pmBookmarksBuildTree() {
     return out;
   }
   return await walk(rawOutline);
+}
+
+function pmSyncBookmarkExportButtons() {
+  let available = false;
+  if (pdfDoc && typeof PDFLib !== 'undefined') {
+    try {
+      const key = PDFLib.PDFName.of('Outlines');
+      const reference = pdfDoc.catalog.get(key);
+      const outlines = reference && pdfDoc.catalog.lookup(key);
+      available = !!reference && (!outlines || !!outlines.get(PDFLib.PDFName.of('First')));
+    } catch (_) {
+      // Let the outline reader handle documents pdf-lib cannot resolve.
+      available = true;
+    }
+  }
+  for (const button of document.querySelectorAll('[data-bookmark-export-button]')) {
+    button.setAttribute('aria-disabled', String(!available));
+    const key = available ? 'bookmarkExportTip' : 'bookmarkExportNone';
+    if (button.dataset.i18nTitle !== key) button.dataset.i18nTitle = key;
+    button.title = t(key);
+  }
+  return available;
+}
+
+function pmBookmarkExportSections(tree, pageCount) {
+  const starts = new Map();
+  function firstPage(node) {
+    const own = node.pageIndex;
+    const valid = Number.isInteger(own) && own >= 0 && own < pageCount;
+    const start = valid ? own : (node.children || []).map(firstPage).find(index => index != null) ?? null;
+    starts.set(node, start);
+    if (valid) (node.children || []).forEach(firstPage);
+    return start;
+  }
+  tree.forEach(firstPage);
+
+  const sections = [];
+  function walk(nodes, parentEnd, parentPath, level) {
+    const distinct = [...new Set(nodes.map(node => starts.get(node)).filter(index => index != null))].sort((a, b) => a - b);
+    const ends = new Map(distinct.map((index, i) => [index, distinct[i + 1] ?? pageCount]));
+    nodes.forEach((node, i) => {
+      const path = parentPath ? parentPath + '-' + i : String(i);
+      const start = starts.get(node);
+      const end = start == null ? parentEnd : Math.min(ends.get(start), parentEnd > start ? parentEnd : pageCount);
+      const hasChildren = !!node.children?.length;
+      sections.push({ id: node.id, path, level, hasChildren, start, end, title: node.title.trim() });
+      if (hasChildren) walk(node.children, end, path, level + 1);
+    });
+  }
+  walk(tree, pageCount, '', 0);
+  return sections;
+}
+
+function pmBookmarksSectionPageSelection(tree, count, ids, marked) {
+  const sections = pmBookmarkExportSections(tree, count);
+  const pages = new Set();
+  for (const section of sections) {
+    if (section.start == null || !ids.has(section.id)) continue;
+    for (let index = section.start; index < section.end; index++) {
+      if (!marked.has(index)) pages.add(index);
+    }
+  }
+  return [...pages].sort((a, b) => a - b);
+}
+
+function pmBookmarksSelectSectionPages(contextId) {
+  if (!pdfDoc || isLoading) return;
+  const ids = pmBookmarksState.selectedIds.size ? pmBookmarksState.selectedIds : new Set([contextId]);
+  const pages = pmBookmarksSectionPageSelection(pmBookmarksState.tree, pdfDoc.getPageCount(), ids, markedForDeletion);
+  if (!pages.length) return;
+  applySelectionFromSnapshot({ selected: pages, lastSel: pages.at(-1) });
+  notifySelectionChanged();
+}
+
+function pmBookmarkExportGroups(rows, marked) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.group == null) continue;
+    if (!groups.has(row.group)) groups.set(row.group, { title: row.title, start: row.start, indices: new Set() });
+    const output = groups.get(row.group);
+    for (let page = row.start; page < row.end; page++) {
+      if (!marked.has(page)) output.indices.add(page);
+    }
+  }
+  return [...groups.values()].filter(group => group.indices.size).map(group => ({
+    ...group, indices: [...group.indices].sort((a, b) => a - b)
+  }));
+}
+
+function pmBookmarkExportResizeGroup(rows, group, visible, lo, hi) {
+  const from = visible[lo], through = visible[hi];
+  const captured = new Set(visible.slice(lo, hi + 1));
+  rows.forEach((row, i) => {
+    if (captured.has(i) && !row.select.disabled) row.group = group;
+    else if (row.group === group && (i < from || i > through)) row.group = null;
+  });
+}
+
+function pmBookmarkExportApplyLevelRange(rows, indices, level, group) {
+  for (const index of indices) {
+    const row = rows[index];
+    if (row.level === level && !row.select.disabled) row.group = group;
+  }
+}
+
+function pmRevealBookmarkExportPath(path, collapsed) {
+  while (path.includes('-')) {
+    path = path.slice(0, path.lastIndexOf('-'));
+    collapsed.delete(path);
+  }
+}
+
+async function pmShowBookmarkExport(contextId = null) {
+  if (!pdfDoc || isLoading || document.querySelector('.pm-bookmark-export') || !pmSyncBookmarkExportButtons()) return;
+  const source = pdfDoc;
+  const originId = pmActiveId;
+  const marked = new Set(markedForDeletion);
+  const selectedIds = pmBookmarksState.selectedIds.size ? pmBookmarksState.selectedIds
+    : new Set(contextId == null ? [] : [contextId]);
+  const selectedPaths = new Set(pmBookmarksFlatten(pmBookmarksState.tree).filter(({ node }) =>
+    selectedIds.has(node.id)).map(({ path }) => path));
+  const collapsed = new Set(pmBookmarksState.collapsedPaths);
+  for (const path of selectedPaths) pmRevealBookmarkExportPath(path, collapsed);
+
+  let tree;
+  showLoading(t('loadingPages'));
+  try {
+    tree = await pmBookmarksBuildTree();
+  } catch (error) {
+    console.error(error);
+    alert(t('alertExportPagesError'));
+    return;
+  } finally {
+    hideLoading();
+  }
+  if (pdfDoc !== source || pmActiveId !== originId) return;
+  const sections = pmBookmarkExportSections(tree, source.getPageCount());
+  if (!sections.some(section => section.start != null)) { alert(t('bookmarkExportNone')); return; }
+  const levelCount = sections.reduce((count, section) => Math.max(count, section.level + 1), 0);
+  const branchPaths = sections.filter(section => section.hasChildren).map(section => section.path);
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'pm-modal-box pm-wm-box pm-bookmark-export modal-overlay-active';
+  dialog.innerHTML = `<form>
+    <h3>${escapeHtml(t('bookmarkExportSave'))}</h3>
+    <p>${escapeHtml(t('bookmarkExportHelp'))}</p>
+    <fieldset class="pm-bookmark-export-tree">
+      <legend>${escapeHtml(t('bookmarksPanel'))}</legend>
+      <div class="pm-bookmark-export-all">
+        <label><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
+        ${levelCount > 1 ? `<select data-export-level aria-label="${escapeHtml(t('bookmarkExportSelectLevel'))}">
+          <option value="">${escapeHtml(t('bookmarkExportAllLevels'))}</option>
+          ${Array.from({ length: levelCount }, (_, level) =>
+            `<option value="${level}">${escapeHtml(t('bookmarkExportLevel', { n: level + 1 }))}</option>`).join('')}
+        </select>` : ''}
+        <div class="pm-bookmark-export-tree-actions">
+          <button type="button" class="pm-search-icon-btn" data-expand-bookmarks title="${escapeHtml(t('bookmarksExpandAll'))}" aria-label="${escapeHtml(t('bookmarksExpandAll'))}">
+            <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 6 12 11 17 6"/><polyline points="7 13 12 18 17 13"/></svg>
+          </button>
+          <button type="button" class="pm-search-icon-btn" data-collapse-bookmarks title="${escapeHtml(t('bookmarksCollapseAll'))}" aria-label="${escapeHtml(t('bookmarksCollapseAll'))}">
+            <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 18 12 13 17 18"/><polyline points="7 11 12 6 17 11"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
+    </fieldset>
+    <label class="pm-bookmark-export-options" title="${escapeHtml(t('bookmarkExportTabsTip'))}"><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
+    <p class="pm-bookmark-export-results" role="status"><span data-export-count></span>
+      <span class="pm-bookmark-export-summary"></span></p>
+    <p data-export-warning hidden></p>
+    <div class="pm-wm-actions">
+      <button type="submit" class="pm-wm-ok">${escapeHtml(t('wmApply'))}</button>
+      <button type="button" class="pm-wm-cancel">${escapeHtml(t('wmCancel'))}</button>
+    </div>
+  </form>`;
+  const form = dialog.querySelector('form');
+  const list = form.querySelector('.pm-bookmark-export-list');
+  const body = form.querySelector('.pm-bookmark-export-body');
+  const all = form.querySelector('[data-export-all]');
+  const scope = form.querySelector('[data-export-level]');
+  const expand = form.querySelector('[data-expand-bookmarks]');
+  const collapse = form.querySelector('[data-collapse-bookmarks]');
+  const submit = form.querySelector('[type=submit]');
+  const tabs = form.elements.namedItem('tabs');
+  const status = form.querySelector('[data-export-count]');
+  const summary = form.querySelector('.pm-bookmark-export-summary');
+  const warning = form.querySelector('[data-export-warning]');
+  let nextGroup = 0;
+  let anchorIndex = null;
+  let drag = null;
+  let boxDrag = null;
+  let skipClick = false;
+  tabs.disabled = !pmTabsEnabled();
+  try { tabs.checked = !tabs.disabled && localStorage.getItem('pmBookmarkExportOpenTabs') === 'true'; } catch (_) {}
+  const rows = sections.map((section, index) => {
+    const { start, end, title, level, path, hasChildren } = section;
+    const range = start == null ? '' : start + 1 === end ? String(end) : `${start + 1}–${end}`;
+    const item = document.createElement('div');
+    item.className = 'pm-bookmark-export-row';
+    item.dataset.index = index;
+    item.style.paddingLeft = Math.min(level, 12) * 14 + 'px';
+    item.innerHTML = `<button type="button" class="pm-bookmark-export-toggle"
+      aria-label="${escapeHtml(t('bookmarkExportToggle'))}" ${hasChildren ? '' : 'disabled'}></button>
+      <label><input type="checkbox"> ${escapeHtml(title || range)} ${range && title ? `<small>(${range})</small>` : ''}</label>`;
+    body.appendChild(item);
+    const select = item.querySelector('input');
+    const toggle = item.querySelector('button');
+    select.disabled = start == null || !Array.from({ length: end - start }, (_, i) => start + i).some(page => !marked.has(page));
+    const row = { ...section, title: title || range, item, select, toggle,
+      group: select.disabled || !selectedPaths.has(path) ? null : nextGroup++ };
+    toggle.onclick = () => {
+      if (collapsed.has(path)) collapsed.delete(path);
+      else collapsed.add(path);
+      update();
+    };
+    item.addEventListener('click', event => {
+      if (!event.shiftKey || !event.target.closest('label') || select.disabled) return;
+      const visible = visibleRows();
+      const anchor = visible.indexOf(anchorIndex);
+      if (anchor < 0) return;
+      event.preventDefault();
+      const current = visible.indexOf(index);
+      const group = rows[anchorIndex].group ?? nextGroup++;
+      pmBookmarkExportApplyLevelRange(rows, visible.slice(Math.min(anchor, current), Math.max(anchor, current) + 1),
+        rows[anchorIndex].level, group);
+      queueMicrotask(update);
+    }, true);
+    select.addEventListener('change', () => {
+      anchorIndex = index;
+      if (select.checked) row.group = nextGroup++;
+      else {
+        const previous = row.group;
+        row.group = null;
+        const after = rows.slice(index + 1).filter(other => other.group === previous);
+        if (after.length && rows.slice(0, index).some(other => other.group === previous)) {
+          const group = nextGroup++;
+          after.forEach(other => { other.group = group; });
+        }
+      }
+    });
+    return row;
+  });
+
+  function bracketBounds(bracket, first, last) {
+    const base = body.getBoundingClientRect().top;
+    const top = rows[first].item.getBoundingClientRect().top - base;
+    const bottom = rows[last].item.getBoundingClientRect().bottom - base;
+    bracket.style.top = top + 2 + 'px';
+    bracket.style.height = Math.max(12, bottom - top - 4) + 'px';
+  }
+
+  function visibleRows() {
+    return rows.flatMap((row, i) => row.item.hidden ? [] : [i]);
+  }
+
+  function restoreGroups(groups) {
+    rows.forEach((row, i) => { row.group = groups[i]; });
+  }
+
+  function paintBrackets() {
+    if (drag || boxDrag?.rect || !dialog.open) return;
+    body.querySelectorAll('.pm-bookmark-export-bracket').forEach(el => el.remove());
+    const visible = visibleRows();
+    const spans = new Map();
+    visible.forEach((index, pos) => {
+      const group = rows[index].group;
+      if (group == null) return;
+      if (spans.has(group)) spans.get(group)[1] = pos;
+      else spans.set(group, [pos, pos]);
+    });
+    for (const [group, [lo, hi]] of spans) {
+      const bracket = document.createElement('div');
+      bracket.className = 'pm-bookmark-export-bracket';
+      bracket.innerHTML = ['Top', 'Bottom'].map(edge => {
+        const label = escapeHtml(t('bookmarkExport' + edge));
+        return `<button type="button" aria-label="${label}" title="${label}"></button>`;
+      }).join('');
+      body.appendChild(bracket);
+      bracketBounds(bracket, visible[lo], visible[hi]);
+      [...bracket.children].forEach((handle, edge) => {
+        function limits(position) {
+          return edge ? [lo, Math.max(position, lo)] : [Math.min(position, hi), hi];
+        }
+        handle.addEventListener('pointerdown', event => {
+          if (event.button !== 0 || drag) return;
+          event.preventDefault();
+          handle.setPointerCapture(event.pointerId);
+          drag = { id: event.pointerId, y: event.clientY, lo, hi, frame: 0,
+            groups: rows.map(row => row.group) };
+          function move() {
+            if (!drag) return;
+            const y = drag.y;
+            const rect = list.getBoundingClientRect();
+            if (y < rect.top + 16) list.scrollTop -= 8;
+            else if (y > rect.bottom - 16) list.scrollTop += 8;
+            const firstAfter = visible.findIndex(index => rows[index].item.getBoundingClientRect().bottom > y);
+            const [start, end] = limits(firstAfter === -1 ? visible.length - 1 : firstAfter);
+            if (start !== drag.lo || end !== drag.hi) {
+              drag.lo = start;
+              drag.hi = end;
+              restoreGroups(drag.groups);
+              pmBookmarkExportResizeGroup(rows, group, visible, start, end);
+              update();
+            }
+            bracketBounds(bracket, visible[start], visible[end]);
+            drag.frame = requestAnimationFrame(move);
+          }
+          drag.frame = requestAnimationFrame(move);
+        });
+        handle.addEventListener('pointermove', event => {
+          if (drag?.id === event.pointerId) drag.y = event.clientY;
+        });
+        function finish(event, apply) {
+          if (drag?.id !== event.pointerId) return;
+          const state = drag;
+          cancelAnimationFrame(state.frame);
+          drag = null;
+          if (!apply) restoreGroups(state.groups);
+          update();
+        }
+        handle.addEventListener('pointerup', event => finish(event, true));
+        handle.addEventListener('pointercancel', event => finish(event, false));
+        handle.addEventListener('lostpointercapture', event => finish(event, false));
+        handle.addEventListener('keydown', event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          const position = Math.max(0, Math.min(visible.length - 1,
+            (edge ? hi : lo) + (event.key === 'ArrowUp' ? -1 : 1)));
+          const [start, end] = limits(position);
+          if (start === lo && end === hi) return;
+          const bracketIndex = [...body.querySelectorAll('.pm-bookmark-export-bracket')].indexOf(bracket);
+          pmBookmarkExportResizeGroup(rows, group, visible, start, end);
+          update();
+          body.querySelectorAll('.pm-bookmark-export-bracket')[bracketIndex]?.children[edge]?.focus();
+        });
+      });
+    }
+  }
+
+  function scopedRows() {
+    const level = scope?.value ?? '';
+    return rows.filter(row => !row.select.disabled && (level === '' || row.level === Number(level)));
+  }
+
+  function update() {
+    rows.forEach(row => {
+      row.item.hidden = !pmBookmarksIsVisible(row.path, collapsed);
+      row.select.checked = row.group != null;
+      row.item.classList.toggle('is-selected', row.select.checked);
+      if (row.hasChildren) {
+        row.toggle.textContent = collapsed.has(row.path) ? '▸' : '▾';
+        row.toggle.setAttribute('aria-expanded', String(!collapsed.has(row.path)));
+      }
+    });
+    expand.disabled = !branchPaths.some(path => collapsed.has(path));
+    collapse.disabled = !branchPaths.some(path => !collapsed.has(path));
+    const eligible = scopedRows();
+    const checked = eligible.filter(row => row.group != null).length;
+    const available = eligible.length;
+    all.disabled = available === 0;
+    all.checked = available > 0 && checked === available;
+    all.indeterminate = checked > 0 && checked < available;
+    const count = pmBookmarkExportGroups(rows, marked).length;
+    const noRoom = tabs.checked && count && !pmCanAddTab(count);
+    submit.disabled = !count || !!noRoom;
+    status.textContent = t('bookmarkExportCount', { n: count });
+    const titles = rows.filter(row => row.group != null).map(row => row.title);
+    const compact = titles.length > 4 ? [...titles.slice(0, 3), '…', titles.at(-1)] : titles;
+    const hint = titles.length > 12 ? [...titles.slice(0, 8), '…', ...titles.slice(-3)] : titles;
+    summary.textContent = titles.length ? '— ' + compact.join(' · ') : '';
+    summary.title = hint.join('\n');
+    warning.hidden = !noRoom;
+    warning.textContent = noRoom ? (isTouchDevice ? t('alertTabLimit', { n: PM_TOUCH_TABS_MAX }) : t('alertNoRoomForTab')) : '';
+    paintBrackets();
+  }
+
+  list.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.shiftKey || drag || event.target.closest('button')) return;
+    const item = event.target.closest('.pm-bookmark-export-row[data-index]');
+    if (!item) return;
+    const index = Number(item.dataset.index);
+    const start = rows[index];
+    if (!start || start.select.disabled) return;
+    boxDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: list.scrollTop,
+      index, level: start.level, deselect: start.group != null };
+  });
+  list.addEventListener('pointerleave', () => { if (!boxDrag?.rect) boxDrag = null; });
+  list.addEventListener('pointermove', event => {
+    if (boxDrag?.id !== event.pointerId) return;
+    const state = boxDrag;
+    if (!state.rect) {
+      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) < 5) return;
+      state.rect = document.createElement('div');
+      state.rect.className = 'pm-bookmark-export-marquee';
+      state.groups = rows.map(row => row.group);
+      state.group = state.deselect ? null : nextGroup++;
+      body.appendChild(state.rect);
+      list.setPointerCapture(event.pointerId);
+    }
+    const viewport = list.getBoundingClientRect();
+    if (event.clientY < viewport.top + 16) list.scrollTop -= 8;
+    else if (event.clientY > viewport.bottom - 16) list.scrollTop += 8;
+    const bounds = body.getBoundingClientRect();
+    const startY = state.y + state.scroll - list.scrollTop;
+    const endY = Math.max(viewport.top, Math.min(event.clientY, viewport.bottom));
+    const top = Math.min(startY, endY), bottom = Math.max(startY, endY);
+    const startX = Math.max(bounds.left, Math.min(state.x, bounds.right));
+    const endX = Math.max(bounds.left, Math.min(event.clientX, bounds.right));
+    Object.assign(state.rect.style, {
+      left: Math.min(startX, endX) - bounds.left + 'px',
+      top: top - bounds.top + 'px',
+      width: Math.abs(startX - endX) + 'px',
+      height: bottom - top + 'px'
+    });
+    const visible = visibleRows();
+    const hits = visible.filter(index => {
+      const row = rows[index].item.getBoundingClientRect();
+      return row.bottom > top && row.top < bottom;
+    });
+    restoreGroups(state.groups);
+    pmBookmarkExportApplyLevelRange(rows, hits, state.level, state.group);
+    update();
+  });
+  function endMarquee(event, apply) {
+    if (boxDrag?.id !== event.pointerId) return;
+    const state = boxDrag;
+    boxDrag = null;
+    if (!state.rect) return;
+    state.rect.remove();
+    if (!apply) restoreGroups(state.groups);
+    else anchorIndex = state.index;
+    skipClick = true;
+    setTimeout(() => { skipClick = false; }, 0);
+    update();
+  }
+  list.addEventListener('pointerup', event => endMarquee(event, true));
+  list.addEventListener('pointercancel', event => endMarquee(event, false));
+  list.addEventListener('lostpointercapture', event => endMarquee(event, false));
+  list.addEventListener('click', event => {
+    if (!skipClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
+  all.addEventListener('change', () => {
+    scopedRows().forEach(row => {
+      row.group = all.checked ? (row.group ?? nextGroup++) : null;
+      if (all.checked) pmRevealBookmarkExportPath(row.path, collapsed);
+    });
+  });
+  expand.onclick = () => {
+    collapsed.clear();
+    update();
+  };
+  collapse.onclick = () => {
+    branchPaths.forEach(path => collapsed.add(path));
+    update();
+  };
+  form.addEventListener('change', update);
+  form.querySelector('.pm-wm-cancel').onclick = () => dialog.close();
+  const observer = new ResizeObserver(paintBrackets);
+  dialog.addEventListener('close', () => {
+    if (drag) cancelAnimationFrame(drag.frame);
+    observer.disconnect();
+    dialog.remove();
+  }, { once: true });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled || pdfDoc !== source || isLoading) return;
+    const groups = pmBookmarkExportGroups(rows, marked);
+    const openTabs = tabs.checked;
+    dialog.close();
+    await pmExportBookmarkGroups(groups, tree, openTabs, originId);
+  };
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  update();
+  observer.observe(body);
+}
+
+async function pmExportBookmarkGroups(groups, tree, openTabs, originId) {
+  let directory = null;
+  const files = [];
+  showLoading(t('loadingPages'));
+  try {
+    if (!openTabs && window.showDirectoryPicker) {
+      try {
+        directory = await window.showDirectoryPicker(await buildDirectoryPickerOpts());
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+      if (directory) rememberFileHandleLocation(directory);
+    }
+
+    for (const [i, group] of groups.entries()) {
+      showLoading(t('loadingExportingPageOfTotal', { i: i + 1, total: groups.length }));
+      const title = group.title.replace(PM_BAD_FILENAME_CHARS, ' ').replace(/[.\s]+$/g, '').trim().slice(0, 100);
+      const stem = `${group.start + 1} - ${title || currentFileName.replace(/\.pdf$/i, '')}`;
+      const name = stem + '.pdf';
+      const bytes = await buildExportPdfBytes(group.indices, tree);
+      if (openTabs) {
+        files.push({ bytes, name });
+      } else if (directory) {
+        let candidate = name;
+        for (let suffix = 2; ; suffix++) {
+          try {
+            await directory.getFileHandle(candidate);
+          } catch (error) {
+            if (error.name === 'NotFoundError') break;
+            if (error.name !== 'TypeMismatchError') throw error;
+          }
+          candidate = `${stem} (${suffix}).pdf`;
+        }
+        const file = await directory.getFileHandle(candidate, { create: true });
+        const writer = await file.createWritable();
+        await writer.write(bytes);
+        await writer.close();
+      } else {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        if (i + 1 < groups.length) await new Promise(resolve => setTimeout(resolve, 350));
+      }
+    }
+
+    if (openTabs) {
+      hideLoading();
+      for (const { bytes, name } of files) {
+        if (!await pmOpenGeneratedPdfAsTab(bytes, name, originId)) return;
+      }
+    }
+    try { localStorage.setItem('pmBookmarkExportOpenTabs', String(openTabs)); } catch (_) {}
+  } catch (error) {
+    console.error(error);
+    alert(t('alertExportPagesError'));
+  } finally {
+    hideLoading();
+  }
 }
 
 async function pmBookmarksLoadAndRender() {
@@ -44547,6 +45516,10 @@ function pmBookmarksCheckLanded() {
           pmBookmarksDeleteNode(id);
         } else if (action === 'link') {
           pmBookmarksLinkToCurrent(id);
+        } else if (action === 'select-section-pages') {
+          pmBookmarksSelectSectionPages(id);
+        } else if (action === 'bookmark-export') {
+          void pmShowBookmarkExport(id);
         }
         return;
       }
