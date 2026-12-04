@@ -2057,6 +2057,8 @@
       margin-bottom: 6px; border-bottom: 1px solid #8888;
     }
     .pm-bookmark-export-all select { font: inherit; max-width: 100%; }
+    .pm-bookmark-export-tree-actions { margin-left: auto; display: flex; gap: 2px; }
+    .pm-bookmark-export-tree-actions button:hover:not(:disabled) { background: rgba(52,152,219,.28); }
     html[data-theme="dark"] .pm-bookmark-export-all select { background: #1c2128; border-color: #4a5058; }
     .pm-bookmark-export-list { max-height: 45vh; overflow-y: auto; }
     .pm-bookmark-export-body { position: relative; padding-right: 28px; }
@@ -43824,6 +43826,13 @@ function pmBookmarkExportApplyLevelRange(rows, indices, level, group) {
   }
 }
 
+function pmRevealBookmarkExportPath(path, collapsed) {
+  while (path.includes('-')) {
+    path = path.slice(0, path.lastIndexOf('-'));
+    collapsed.delete(path);
+  }
+}
+
 async function pmShowBookmarkExport(contextId = null) {
   if (!pdfDoc || isLoading || document.querySelector('.pm-bookmark-export') || !pmSyncBookmarkExportButtons()) return;
   const source = pdfDoc;
@@ -43834,13 +43843,7 @@ async function pmShowBookmarkExport(contextId = null) {
   const selectedPaths = new Set(pmBookmarksFlatten(pmBookmarksState.tree).filter(({ node }) =>
     selectedIds.has(node.id)).map(({ path }) => path));
   const collapsed = new Set(pmBookmarksState.collapsedPaths);
-  for (const path of selectedPaths) {
-    let ancestor = path;
-    while (ancestor.includes('-')) {
-      ancestor = ancestor.slice(0, ancestor.lastIndexOf('-'));
-      collapsed.delete(ancestor);
-    }
-  }
+  for (const path of selectedPaths) pmRevealBookmarkExportPath(path, collapsed);
 
   let tree;
   showLoading(t('loadingPages'));
@@ -43857,6 +43860,7 @@ async function pmShowBookmarkExport(contextId = null) {
   const sections = pmBookmarkExportSections(tree, source.getPageCount());
   if (!sections.some(section => section.start != null)) { alert(t('bookmarkExportNone')); return; }
   const levelCount = sections.reduce((count, section) => Math.max(count, section.level + 1), 0);
+  const branchPaths = sections.filter(section => section.hasChildren).map(section => section.path);
 
   const dialog = document.createElement('dialog');
   dialog.className = 'pm-modal-box pm-wm-box pm-bookmark-export modal-overlay-active';
@@ -43872,6 +43876,14 @@ async function pmShowBookmarkExport(contextId = null) {
           ${Array.from({ length: levelCount }, (_, level) =>
             `<option value="${level}">${escapeHtml(t('bookmarkExportLevel', { n: level + 1 }))}</option>`).join('')}
         </select>` : ''}
+        <div class="pm-bookmark-export-tree-actions">
+          <button type="button" class="pm-search-icon-btn" data-expand-bookmarks title="${escapeHtml(t('bookmarksExpandAll'))}" aria-label="${escapeHtml(t('bookmarksExpandAll'))}">
+            <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 6 12 11 17 6"/><polyline points="7 13 12 18 17 13"/></svg>
+          </button>
+          <button type="button" class="pm-search-icon-btn" data-collapse-bookmarks title="${escapeHtml(t('bookmarksCollapseAll'))}" aria-label="${escapeHtml(t('bookmarksCollapseAll'))}">
+            <svg class="pm-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 18 12 13 17 18"/><polyline points="7 11 12 6 17 11"/></svg>
+          </button>
+        </div>
       </div>
       <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
     </fieldset>
@@ -43889,6 +43901,8 @@ async function pmShowBookmarkExport(contextId = null) {
   const body = form.querySelector('.pm-bookmark-export-body');
   const all = form.querySelector('[data-export-all]');
   const scope = form.querySelector('[data-export-level]');
+  const expand = form.querySelector('[data-expand-bookmarks]');
+  const collapse = form.querySelector('[data-collapse-bookmarks]');
   const submit = form.querySelector('[type=submit]');
   const tabs = form.elements.namedItem('tabs');
   const status = form.querySelector('[data-export-count]');
@@ -44061,6 +44075,8 @@ async function pmShowBookmarkExport(contextId = null) {
         row.toggle.setAttribute('aria-expanded', String(!collapsed.has(row.path)));
       }
     });
+    expand.disabled = !branchPaths.some(path => collapsed.has(path));
+    collapse.disabled = !branchPaths.some(path => !collapsed.has(path));
     const eligible = scopedRows();
     const checked = eligible.filter(row => row.group != null).length;
     const available = eligible.length;
@@ -44150,8 +44166,19 @@ async function pmShowBookmarkExport(contextId = null) {
   }, true);
 
   all.addEventListener('change', () => {
-    scopedRows().forEach(row => { row.group = all.checked ? (row.group ?? nextGroup++) : null; });
+    scopedRows().forEach(row => {
+      row.group = all.checked ? (row.group ?? nextGroup++) : null;
+      if (all.checked) pmRevealBookmarkExportPath(row.path, collapsed);
+    });
   });
+  expand.onclick = () => {
+    collapsed.clear();
+    update();
+  };
+  collapse.onclick = () => {
+    branchPaths.forEach(path => collapsed.add(path));
+    update();
+  };
   form.addEventListener('change', update);
   form.querySelector('.pm-wm-cancel').onclick = () => dialog.close();
   const observer = new ResizeObserver(paintBrackets);
