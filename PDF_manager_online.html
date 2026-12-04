@@ -2039,9 +2039,22 @@
     .pm-bookmark-export::backdrop { background: rgb(0 0 0 / 55%); }
     .pm-bookmark-export form { display: grid; gap: 8px; }
     .pm-bookmark-export h3, .pm-bookmark-export p { margin: 0; }
+    .pm-bookmark-export-tree { margin: 0; padding: 6px; min-width: 0; border: 1px solid #8888; border-radius: 6px; }
+    .pm-bookmark-export-tree legend { padding: 0 4px; }
     .pm-bookmark-export-list { max-height: 45vh; overflow-y: auto; }
-    .pm-bookmark-export-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 6px 0; border-top: 1px solid #8886; }
-    .pm-bookmark-export-row > label:first-child { flex: 1 1 230px; overflow-wrap: anywhere; }
+    .pm-bookmark-export-body { position: relative; padding-right: 28px; }
+    .pm-bookmark-export-row { display: flex; align-items: center; min-height: 30px; gap: 4px; margin: 2px 0; border-radius: 6px; }
+    .pm-bookmark-export-row[hidden] { display: none; }
+    .pm-bookmark-export-row.is-selected { background: rgba(52,152,219,.28); }
+    .pm-bookmark-export-row label { flex: 1; padding: 4px 2px; overflow-wrap: anywhere; }
+    .pm-bookmark-export-toggle { flex: 0 0 22px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+    .pm-bookmark-export-toggle:disabled { visibility: hidden; }
+    .pm-bookmark-export-bracket { position: absolute; right: 3px; width: 14px; border: 2px solid #3498db; border-left: 0; pointer-events: none; }
+    .pm-bookmark-export-bracket button { position: absolute; right: -3px; width: 20px; height: 12px; border: 0; background: transparent; touch-action: none; cursor: ns-resize; pointer-events: auto; }
+    .pm-bookmark-export-bracket button:hover, .pm-bookmark-export-bracket button:focus-visible { background: rgba(52,152,219,.35); }
+    .pm-bookmark-export-bracket button:first-child { top: -6px; }
+    .pm-bookmark-export-bracket button:last-child { bottom: -6px; }
+    .pm-bookmark-export-options { padding-top: 6px; }
     .pm-bookmark-export :is(button,input):disabled { opacity: .5; }
     html[data-theme="dark"] .pm-bookmark-export { color-scheme: dark; }
     .pm-bookmarks-header-sep { width: 1px; height: 18px; margin: 0 2px; background: rgba(255,255,255,0.25); flex-shrink: 0; }
@@ -9128,6 +9141,7 @@
     <button type="button" data-action="delete"><span class="ctx-label" data-i18n="bookmarksDelete">Удалить</span></button>
     <button type="button" data-action="link"><span class="ctx-label" data-i18n="bookmarksLinkCurrent">Связать с текущим местом</span></button>
     <hr>
+    <button type="button" data-action="bookmark-export" title="Выгрузить разделы закладок отдельными файлами" data-i18n-title="bookmarkExportTip"><span class="ctx-label" data-i18n="bookmarkExportSave">Сохранить из закладок</span></button>
     <div class="pm-bookmarks-fmt-row">
       <button type="button" class="pm-bookmarks-fmt-btn pm-bookmarks-fmt-bold" data-format="bold" title="Жирный" data-i18n-title="peBold" data-i18n="peBoldLetter">Ж</button>
       <button type="button" class="pm-bookmarks-fmt-btn pm-bookmarks-fmt-italic" data-format="italic" title="Курсив" data-i18n-title="peItalic" data-i18n="peItalicLetter">К</button>
@@ -10349,12 +10363,14 @@
         bookmarksWrapNames: 'Перенос длинных имён закладок на следующую строку',
         bookmarkExportSave: 'Сохранить из закладок',
         bookmarkExportTip: 'Выгрузить разделы закладок отдельными файлами',
-        bookmarkExportJoin: 'Объединить с предыдущим',
         bookmarkExportTabs: 'Открыть во вкладках',
         bookmarkExportNone: 'В документе нет закладок, по которым можно выделить разделы.',
         bookmarkExportCount: 'Результатов: {n}',
         bookmarkExportAll: 'Выбрать все',
-        bookmarkExportHelp: 'Выберите разделы. Чтобы сохранить соседние разделы одним PDF, отметьте «Объединить с предыдущим».',
+        bookmarkExportHelp: 'Отметьте разделы. Потяните верхний или нижний край скобки, чтобы сохранить охваченные разделы одним PDF.',
+        bookmarkExportToggle: 'Свернуть или раскрыть вложенные закладки',
+        bookmarkExportTop: 'Верхняя граница группы',
+        bookmarkExportBottom: 'Нижняя граница группы',
         bookmarksGoTo: 'Перейти к закладке', bookmarksRename: 'Переименовать', bookmarksDelete: 'Удалить',
         bookmarksLinkCurrent: 'Связать с текущим местом',
         bookmarksConfirmLink: 'Связать эту закладку с текущим положением в документе?',
@@ -10910,12 +10926,14 @@
         bookmarksWrapNames: 'Wrap long bookmark names to the next line',
         bookmarkExportSave: 'Save from bookmarks',
         bookmarkExportTip: 'Export bookmark sections as separate files',
-        bookmarkExportJoin: 'Join with previous',
         bookmarkExportTabs: 'Open in tabs',
         bookmarkExportNone: 'This document has no bookmarks that define exportable sections.',
         bookmarkExportCount: 'Outputs: {n}',
         bookmarkExportAll: 'Select all',
-        bookmarkExportHelp: 'Select sections. To save adjacent sections in one PDF, check “Join with previous”.',
+        bookmarkExportHelp: 'Select sections. Drag the top or bottom of a bracket to export the enclosed sections as one PDF.',
+        bookmarkExportToggle: 'Collapse or expand nested bookmarks',
+        bookmarkExportTop: 'Top of the group',
+        bookmarkExportBottom: 'Bottom of the group',
         bookmarksGoTo: 'Go to bookmark', bookmarksRename: 'Rename', bookmarksDelete: 'Delete',
         bookmarksLinkCurrent: 'Link to current position',
         bookmarksConfirmLink: 'Link this bookmark to the current position in the document?',
@@ -11471,12 +11489,14 @@
         bookmarksWrapNames: 'Ajustar nombres largos de marcadores a la siguiente línea',
         bookmarkExportSave: 'Guardar desde marcadores',
         bookmarkExportTip: 'Exportar secciones de marcadores como archivos separados',
-        bookmarkExportJoin: 'Unir con la anterior',
         bookmarkExportTabs: 'Abrir en pestañas',
         bookmarkExportNone: 'El documento no tiene marcadores que definan secciones exportables.',
         bookmarkExportCount: 'Resultados: {n}',
         bookmarkExportAll: 'Seleccionar todo',
-        bookmarkExportHelp: 'Selecciona las secciones. Para guardar secciones contiguas en un PDF, marca «Unir con la anterior».',
+        bookmarkExportHelp: 'Selecciona las secciones. Arrastra un extremo del corchete para exportar las secciones incluidas en un PDF.',
+        bookmarkExportToggle: 'Contraer o expandir marcadores anidados',
+        bookmarkExportTop: 'Límite superior del grupo',
+        bookmarkExportBottom: 'Límite inferior del grupo',
         bookmarksGoTo: 'Ir al marcador', bookmarksRename: 'Renombrar', bookmarksDelete: 'Eliminar',
         bookmarksLinkCurrent: 'Vincular a la posición actual',
         bookmarksConfirmLink: '¿Vincular este marcador a la posición actual del documento?',
@@ -12077,12 +12097,14 @@
         bookmarksWrapNames: '过长的书签名称自动换行',
         bookmarkExportSave: '按书签保存',
         bookmarkExportTip: '将书签章节导出为单独的文件',
-        bookmarkExportJoin: '与上一节合并',
         bookmarkExportTabs: '在标签页中打开',
         bookmarkExportNone: '此文档没有可用于导出章节的书签。',
         bookmarkExportCount: '输出数量：{n}',
         bookmarkExportAll: '全选',
-        bookmarkExportHelp: '选择章节。若要将相邻章节保存为一个 PDF，请选中“与上一节合并”。',
+        bookmarkExportHelp: '选择章节。拖动方括号的上端或下端，可将框住的章节导出为一个 PDF。',
+        bookmarkExportToggle: '折叠或展开嵌套书签',
+        bookmarkExportTop: '分组上边界',
+        bookmarkExportBottom: '分组下边界',
         bookmarksGoTo: '跳转到书签',
         bookmarksRename: '重命名',
         bookmarksDelete: '删除',
@@ -43347,47 +43369,76 @@ async function pmBookmarksBuildTree() {
 }
 
 function pmBookmarkExportSections(tree, pageCount) {
-  function firstPage(node) {
-    if (Number.isInteger(node.pageIndex) && node.pageIndex >= 0 && node.pageIndex < pageCount) return node.pageIndex;
-    for (const child of node.children) {
-      const index = firstPage(child);
-      if (index != null) return index;
-    }
-    return null;
-  }
-
   const starts = new Map();
-  for (const node of tree) {
-    const start = firstPage(node);
-    if (start == null) continue;
-    const title = node.title.trim();
-    const titles = starts.get(start) || [];
-    if (title && !titles.includes(title)) titles.push(title);
-    starts.set(start, titles);
+  function firstPage(node) {
+    const own = node.pageIndex;
+    const valid = Number.isInteger(own) && own >= 0 && own < pageCount;
+    const start = valid ? own : (node.children || []).map(firstPage).find(index => index != null) ?? null;
+    starts.set(node, start);
+    if (valid) (node.children || []).forEach(firstPage);
+    return start;
   }
-  const pages = [...starts.keys()].sort((a, b) => a - b);
-  return pages.map((start, i) => ({ start, end: pages[i + 1] ?? pageCount, title: starts.get(start).join(' / ') }));
+  tree.forEach(firstPage);
+
+  const sections = [];
+  function walk(nodes, parentEnd, parentPath, level) {
+    const distinct = [...new Set(nodes.map(node => starts.get(node)).filter(index => index != null))].sort((a, b) => a - b);
+    const ends = new Map(distinct.map((index, i) => [index, distinct[i + 1] ?? pageCount]));
+    nodes.forEach((node, i) => {
+      const path = parentPath ? parentPath + '-' + i : String(i);
+      const start = starts.get(node);
+      const end = start == null ? parentEnd : Math.min(ends.get(start), parentEnd > start ? parentEnd : pageCount);
+      const hasChildren = !!node.children?.length;
+      sections.push({ path, level, hasChildren, start, end, title: node.title.trim() });
+      if (hasChildren) walk(node.children, end, path, level + 1);
+    });
+  }
+  walk(tree, pageCount, '', 0);
+  return sections;
 }
 
 function pmBookmarkExportGroups(rows, marked) {
-  const groups = [];
-  rows.forEach((row, i) => {
-    if (!row.selected) return;
-    if (!row.join || !rows[i - 1]?.selected) {
-      groups.push({ title: row.title, start: row.start, indices: [] });
-    }
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.group == null) continue;
+    if (!groups.has(row.group)) groups.set(row.group, { title: row.title, start: row.start, indices: new Set() });
+    const output = groups.get(row.group);
     for (let page = row.start; page < row.end; page++) {
-      if (!marked.has(page)) groups.at(-1).indices.push(page);
+      if (!marked.has(page)) output.indices.add(page);
     }
-  });
-  return groups.filter(group => group.indices.length);
+  }
+  return [...groups.values()].filter(group => group.indices.size).map(group => ({
+    ...group, indices: [...group.indices].sort((a, b) => a - b)
+  }));
 }
 
-async function pmShowBookmarkExport() {
+function pmBookmarkExportResizeGroup(rows, group, visible, lo, hi) {
+  const from = visible[lo], through = visible[hi];
+  const captured = new Set(visible.slice(lo, hi + 1));
+  rows.forEach((row, i) => {
+    if (captured.has(i) && !row.select.disabled) row.group = group;
+    else if (row.group === group && (i < from || i > through)) row.group = null;
+  });
+}
+
+async function pmShowBookmarkExport(contextId = null) {
   if (!pdfDoc || isLoading || document.querySelector('.pm-bookmark-export')) return;
   const source = pdfDoc;
   const originId = pmActiveId;
   const marked = new Set(markedForDeletion);
+  const selectedIds = pmBookmarksState.selectedIds.size ? pmBookmarksState.selectedIds
+    : new Set(contextId == null ? [] : [contextId]);
+  const selectedPaths = new Set(pmBookmarksFlatten(pmBookmarksState.tree).filter(({ node }) =>
+    selectedIds.has(node.id)).map(({ path }) => path));
+  const collapsed = new Set(pmBookmarksState.collapsedPaths);
+  for (const path of selectedPaths) {
+    let ancestor = path;
+    while (ancestor.includes('-')) {
+      ancestor = ancestor.slice(0, ancestor.lastIndexOf('-'));
+      collapsed.delete(ancestor);
+    }
+  }
+
   let tree;
   showLoading(t('loadingPages'));
   try {
@@ -43401,16 +43452,19 @@ async function pmShowBookmarkExport() {
   }
   if (pdfDoc !== source || pmActiveId !== originId) return;
   const sections = pmBookmarkExportSections(tree, source.getPageCount());
-  if (!sections.length) { alert(t('bookmarkExportNone')); return; }
+  if (!sections.some(section => section.start != null)) { alert(t('bookmarkExportNone')); return; }
 
   const dialog = document.createElement('dialog');
   dialog.className = 'pm-modal-box pm-wm-box pm-bookmark-export modal-overlay-active';
   dialog.innerHTML = `<form>
     <h3>${escapeHtml(t('bookmarkExportSave'))}</h3>
     <p>${escapeHtml(t('bookmarkExportHelp'))}</p>
-    <label><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
-    <div class="pm-bookmark-export-list"></div>
-    <label><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
+    <fieldset class="pm-bookmark-export-tree">
+      <legend>${escapeHtml(t('bookmarksPanel'))}</legend>
+      <label><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
+      <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
+    </fieldset>
+    <label class="pm-bookmark-export-options"><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
     <p role="status"></p>
     <div class="pm-wm-actions">
       <button type="submit" class="pm-wm-ok">${escapeHtml(t('wmApply'))}</button>
@@ -43419,65 +43473,179 @@ async function pmShowBookmarkExport() {
   </form>`;
   const form = dialog.querySelector('form');
   const list = form.querySelector('.pm-bookmark-export-list');
+  const body = form.querySelector('.pm-bookmark-export-body');
   const all = form.querySelector('[data-export-all]');
   const submit = form.querySelector('[type=submit]');
   const tabs = form.elements.namedItem('tabs');
   const status = form.querySelector('[role=status]');
+  let nextGroup = 0;
+  let drag = null;
   tabs.disabled = !pmTabsEnabled();
-  const rows = sections.map((section, i) => {
-    const range = section.start + 1 === section.end ? String(section.end) : `${section.start + 1}–${section.end}`;
+  const rows = sections.map((section, index) => {
+    const { start, end, title, level, path, hasChildren } = section;
+    const range = start == null ? '' : start + 1 === end ? String(end) : `${start + 1}–${end}`;
     const item = document.createElement('div');
     item.className = 'pm-bookmark-export-row';
-    const title = section.title || range;
-    item.innerHTML = `<label><input type="checkbox" data-section> ${escapeHtml(title)} <small>(${range})</small></label>
-      ${i ? `<label><input type="checkbox" data-join> ${escapeHtml(t('bookmarkExportJoin'))}</label>` : ''}`;
-    list.appendChild(item);
-    const select = item.querySelector('[data-section]');
-    select.disabled = !Array.from({ length: section.end - section.start }, (_, n) => section.start + n).some(page => !marked.has(page));
-    return { ...section, title, select, join: item.querySelector('[data-join]') };
+    item.style.paddingLeft = Math.min(level, 12) * 14 + 'px';
+    item.innerHTML = `<button type="button" class="pm-bookmark-export-toggle"
+      aria-label="${escapeHtml(t('bookmarkExportToggle'))}" ${hasChildren ? '' : 'disabled'}></button>
+      <label><input type="checkbox"> ${escapeHtml(title || range)} ${range && title ? `<small>(${range})</small>` : ''}</label>`;
+    body.appendChild(item);
+    const select = item.querySelector('input');
+    const toggle = item.querySelector('button');
+    select.disabled = start == null || !Array.from({ length: end - start }, (_, i) => start + i).some(page => !marked.has(page));
+    const row = { ...section, title: title || range, item, select, toggle,
+      group: select.disabled || !selectedPaths.has(path) ? null : nextGroup++ };
+    toggle.onclick = () => {
+      if (collapsed.has(path)) collapsed.delete(path);
+      else collapsed.add(path);
+      update();
+    };
+    select.addEventListener('change', () => {
+      if (select.checked) row.group = nextGroup++;
+      else {
+        const previous = row.group;
+        row.group = null;
+        const after = rows.slice(index + 1).filter(other => other.group === previous);
+        if (after.length && rows.slice(0, index).some(other => other.group === previous)) {
+          const group = nextGroup++;
+          after.forEach(other => { other.group = group; });
+        }
+      }
+    });
+    return row;
   });
 
-  function selection() {
-    return pmBookmarkExportGroups(rows.map(row => ({
-      ...row, selected: row.select.checked, join: !!row.join?.checked
-    })), marked);
+  function bracketBounds(bracket, first, last) {
+    const base = body.getBoundingClientRect().top;
+    const top = rows[first].item.getBoundingClientRect().top - base;
+    const bottom = rows[last].item.getBoundingClientRect().bottom - base;
+    bracket.style.top = top + 2 + 'px';
+    bracket.style.height = Math.max(12, bottom - top - 4) + 'px';
+  }
+
+  function paintBrackets() {
+    if (drag || !dialog.open) return;
+    body.querySelectorAll('.pm-bookmark-export-bracket').forEach(el => el.remove());
+    const visible = rows.flatMap((row, i) => row.item.hidden ? [] : [i]);
+    const spans = new Map();
+    visible.forEach((index, pos) => {
+      const group = rows[index].group;
+      if (group == null) return;
+      if (spans.has(group)) spans.get(group)[1] = pos;
+      else spans.set(group, [pos, pos]);
+    });
+    for (const [group, [lo, hi]] of spans) {
+      const bracket = document.createElement('div');
+      bracket.className = 'pm-bookmark-export-bracket';
+      bracket.innerHTML = ['Top', 'Bottom'].map(edge => {
+        const label = escapeHtml(t('bookmarkExport' + edge));
+        return `<button type="button" aria-label="${label}" title="${label}"></button>`;
+      }).join('');
+      body.appendChild(bracket);
+      bracketBounds(bracket, visible[lo], visible[hi]);
+      [...bracket.children].forEach((handle, edge) => {
+        function limits(position) {
+          return edge ? [lo, Math.max(position, lo)] : [Math.min(position, hi), hi];
+        }
+        handle.addEventListener('pointerdown', event => {
+          if (event.button !== 0 || drag) return;
+          event.preventDefault();
+          handle.setPointerCapture(event.pointerId);
+          drag = { id: event.pointerId, y: event.clientY, lo, hi, frame: 0 };
+          function move() {
+            if (!drag) return;
+            const y = drag.y;
+            const rect = list.getBoundingClientRect();
+            if (y < rect.top + 16) list.scrollTop -= 8;
+            else if (y > rect.bottom - 16) list.scrollTop += 8;
+            const firstAfter = visible.findIndex(index => rows[index].item.getBoundingClientRect().bottom > y);
+            const [start, end] = limits(firstAfter === -1 ? visible.length - 1 : firstAfter);
+            drag.lo = start;
+            drag.hi = end;
+            bracketBounds(bracket, visible[start], visible[end]);
+            drag.frame = requestAnimationFrame(move);
+          }
+          drag.frame = requestAnimationFrame(move);
+        });
+        handle.addEventListener('pointermove', event => {
+          if (drag?.id === event.pointerId) drag.y = event.clientY;
+        });
+        function finish(event, apply) {
+          if (drag?.id !== event.pointerId) return;
+          const state = drag;
+          cancelAnimationFrame(state.frame);
+          drag = null;
+          if (apply && (state.lo !== lo || state.hi !== hi)) {
+            pmBookmarkExportResizeGroup(rows, group, visible, state.lo, state.hi);
+          }
+          update();
+        }
+        handle.addEventListener('pointerup', event => finish(event, true));
+        handle.addEventListener('pointercancel', event => finish(event, false));
+        handle.addEventListener('lostpointercapture', event => finish(event, false));
+        handle.addEventListener('keydown', event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          const position = Math.max(0, Math.min(visible.length - 1,
+            (edge ? hi : lo) + (event.key === 'ArrowUp' ? -1 : 1)));
+          const [start, end] = limits(position);
+          if (start === lo && end === hi) return;
+          const bracketIndex = [...body.querySelectorAll('.pm-bookmark-export-bracket')].indexOf(bracket);
+          pmBookmarkExportResizeGroup(rows, group, visible, start, end);
+          update();
+          body.querySelectorAll('.pm-bookmark-export-bracket')[bracketIndex]?.children[edge]?.focus();
+        });
+      });
+    }
   }
 
   function update() {
-    rows.forEach((row, i) => {
-      if (!row.join) return;
-      row.join.disabled = !row.select.checked || !rows[i - 1].select.checked;
-      if (row.join.disabled) row.join.checked = false;
+    rows.forEach(row => {
+      row.item.hidden = !pmBookmarksIsVisible(row.path, collapsed);
+      row.select.checked = row.group != null;
+      row.item.classList.toggle('is-selected', row.select.checked);
+      if (row.hasChildren) {
+        row.toggle.textContent = collapsed.has(row.path) ? '▸' : '▾';
+        row.toggle.setAttribute('aria-expanded', String(!collapsed.has(row.path)));
+      }
     });
-    const checked = rows.filter(row => row.select.checked).length;
+    const checked = rows.filter(row => row.group != null).length;
     const available = rows.filter(row => !row.select.disabled).length;
     all.disabled = available === 0;
     all.checked = available > 0 && checked === available;
     all.indeterminate = checked > 0 && checked < available;
-    const count = selection().length;
-    submit.disabled = !count || (tabs.checked && !pmCanAddTab(count));
+    const count = pmBookmarkExportGroups(rows, marked).length;
+    const noRoom = tabs.checked && count && !pmCanAddTab(count);
+    submit.disabled = !count || !!noRoom;
     status.textContent = t('bookmarkExportCount', { n: count });
-    if (tabs.checked && count && !pmCanAddTab(count)) {
-      status.textContent += ' ' + (isTouchDevice ? t('alertTabLimit', { n: PM_TOUCH_TABS_MAX }) : t('alertNoRoomForTab'));
-    }
+    if (noRoom) status.textContent += ' ' + (isTouchDevice ? t('alertTabLimit', { n: PM_TOUCH_TABS_MAX }) : t('alertNoRoomForTab'));
+    paintBrackets();
   }
+
   all.addEventListener('change', () => {
-    rows.forEach(row => { if (!row.select.disabled) row.select.checked = all.checked; });
+    rows.forEach(row => { if (!row.select.disabled) row.group = all.checked ? (row.group ?? nextGroup++) : null; });
   });
   form.addEventListener('change', update);
   form.querySelector('.pm-wm-cancel').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  const observer = new ResizeObserver(paintBrackets);
+  dialog.addEventListener('close', () => {
+    if (drag) cancelAnimationFrame(drag.frame);
+    observer.disconnect();
+    dialog.remove();
+  }, { once: true });
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled || pdfDoc !== source || isLoading) return;
-    const groups = selection();
+    const groups = pmBookmarkExportGroups(rows, marked);
     const openTabs = tabs.checked;
     dialog.close();
     await pmExportBookmarkGroups(groups, tree, openTabs, originId);
   };
   document.body.appendChild(dialog);
-  update();
   dialog.showModal();
+  update();
+  observer.observe(body);
 }
 
 async function pmExportBookmarkGroups(groups, tree, openTabs, originId) {
@@ -44801,6 +44969,8 @@ function pmBookmarksCheckLanded() {
           pmBookmarksDeleteNode(id);
         } else if (action === 'link') {
           pmBookmarksLinkToCurrent(id);
+        } else if (action === 'bookmark-export') {
+          void pmShowBookmarkExport(id);
         }
         return;
       }
