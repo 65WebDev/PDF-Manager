@@ -10660,6 +10660,7 @@
         imgSaveSaveTitle: 'Сохранить как изображение',
         imgSaveJpegTitle: 'Качество JPEG',
         imgSavePreview: 'Предпросмотр',
+        imgSaveTabsTip: 'Открыть PDF с изображениями в новой вкладке вместо сохранения на диск',
         imgSavePages: 'Страниц: {n}',
         imgSaveDpi: 'Разрешение (DPI):',
         imgSaveDpiHint: 'Меньше DPI — меньше файл, ниже детализация',
@@ -11225,6 +11226,7 @@
         imgSaveSaveTitle: 'Save as image',
         imgSaveJpegTitle: 'JPEG quality',
         imgSavePreview: 'Preview',
+        imgSaveTabsTip: 'Open the image PDF in a new tab instead of saving it to disk',
         imgSavePages: 'Pages: {n}',
         imgSaveDpi: 'Resolution (DPI):',
         imgSaveDpiHint: 'Lower DPI — smaller file, less detail',
@@ -11790,6 +11792,7 @@
         imgSaveSaveTitle: 'Guardar como imagen',
         imgSaveJpegTitle: 'Calidad JPEG',
         imgSavePreview: 'Vista previa',
+        imgSaveTabsTip: 'Abrir el PDF de imágenes en una pestaña nueva en vez de guardarlo en el disco',
         imgSavePages: 'Páginas: {n}',
         imgSaveDpi: 'Resolución (DPI):',
         imgSaveDpiHint: 'Menos DPI — archivo más pequeño, menos detalle',
@@ -12422,6 +12425,7 @@
         imgSaveSaveTitle: '另存为图片',
         imgSaveJpegTitle: 'JPEG 质量',
         imgSavePreview: '预览',
+        imgSaveTabsTip: '在新标签页中打开图像 PDF，而不是保存到磁盘',
         imgSavePages: '页数：{n}',
         imgSaveDpi: '分辨率 (DPI)：',
         imgSaveDpiHint: '较低的 DPI — 文件更小，细节更少',
@@ -33948,12 +33952,91 @@
       return suggestedName;
     }
 
+    function pmReadImageOutputOptions() {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem('pmImageOutputOptions')); } catch (_) {}
+      const dpi = saved?.dpi;
+      const quality = saved?.quality;
+      const openTabs = pmTabsEnabled() && saved?.openTabs === true;
+      return {
+        dpi: Number.isInteger(dpi) && dpi >= MIN_RASTER_DPI && dpi <= MAX_RASTER_DPI &&
+          (dpi - MIN_RASTER_DPI) % 12 === 0 ? dpi : DEFAULT_RASTER_DPI,
+        quality: Number.isInteger(quality) && quality >= 40 && quality <= 100 ? quality : 92,
+        openTabs,
+        encrypt: !openTabs && saved?.encrypt === true
+      };
+    }
+
+    function pmRememberImageOutputOptions(options) {
+      try {
+        localStorage.setItem('pmImageOutputOptions', JSON.stringify({
+          dpi: options.dpi, quality: Math.round(options.jpegQuality * 100),
+          openTabs: options.openTabs, encrypt: !!options.encryptPassword
+        }));
+      } catch (_) {}
+    }
+
+    function pmImagePreviewStartPage(indices) {
+      const byIndex = new Map(indices.map((index, i) => [index, i + 1]));
+      const viewport = scrollContainer.getBoundingClientRect();
+      const x = (viewport.left + viewport.right) / 2;
+      const y = (viewport.top + viewport.bottom) / 2;
+      let distance = Infinity, number = 1;
+      for (const card of pagesContainer.querySelectorAll('.page[data-index]')) {
+        const candidate = byIndex.get(Number(card.dataset.index));
+        if (!candidate || card.style.display === 'none') continue;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const dx = Math.max(rect.left - x, 0, x - rect.right);
+        const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+        const score = dx * dx + dy * dy;
+        if (score < distance) {
+          distance = score;
+          number = candidate;
+        }
+      }
+      return number;
+    }
+
+    async function pmOpenGeneratedPdfAsTab(bytes, name, originId) {
+      if (!pmCanAddTab()) { pmAlertNoRoomForTab(); return false; }
+      if (pmPar.on) {
+        pmCaptureActive();
+        pmParTeardown();
+        await pmActivateStandard(originId, true, true);
+      }
+      const before = pmTabs.length;
+      await pmOpenOneFileAsTab(new File([bytes], name, { type: 'application/pdf' }), null);
+      if (pmTabs.length === before || !pdfDoc) return false;
+      pmUnsavedNewDoc = true;
+      setDocumentDirty(true);
+      pmCaptureActive();
+      pmRenderBar();
+      return true;
+    }
+
+    async function pmOutputImagePdfInTab(bytes, options, name, progress) {
+      const originId = pmActiveId;
+      if (!pmCanAddTab()) { pmAlertNoRoomForTab(); return; }
+      showLoading(progress);
+      try {
+        const output = await rasterizePdfBytesToImagePdf(bytes, options.scale, progress, options.jpegQuality);
+        hideLoading();
+        if (await pmOpenGeneratedPdfAsTab(output, name, originId)) pmRememberImageOutputOptions(options);
+      } catch (error) {
+        console.error(error);
+        alert(t('alertSaveError'));
+      } finally {
+        hideLoading();
+      }
+    }
+
     function pmImagePreviewOffset(offset, frameSize, imageSize) {
       return imageSize <= frameSize ? (frameSize - imageSize) / 2
         : Math.min(0, Math.max(frameSize - imageSize, offset));
     }
 
-    function pmInitImageSavePreview(box, bytes, pageCount, getScale, getQuality) {
+    function pmInitImageSavePreview(box, bytes, pageCount, getScale, getQuality, startPage) {
       const frame = box.querySelector('.pm-jpeg-preview-frame');
       const img = frame.querySelector('img');
       const status = frame.querySelector('[role=status]');
@@ -34073,7 +34156,7 @@
       }, { passive: false });
       const observer = new ResizeObserver(position);
       observer.observe(frame);
-      showPage(1);
+      showPage(Math.max(1, Math.min(startPage, pageCount)));
 
       return {
         refresh,
@@ -34089,8 +34172,8 @@
       };
     }
 
-    function showImageSaveOptionsDialog(srcBytes, pageCount, title) {
-
+    function showImageSaveOptionsDialog(srcBytes, pageCount, title, startPage = 1) {
+      const saved = pmReadImageOutputOptions();
       return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay-active';
@@ -34105,13 +34188,13 @@
           `<div><div style="font-size:17px;color:#2c3e50;margin-bottom:6px;font-weight:600;">${escapeHtml(title || t('imgSaveJpegTitle'))}</div>` +
           `<div id="jpegPageInfo" style="font-size:13px;color:#666;margin-bottom:18px;">${escapeHtml(t('imgSavePages', { n: pageCount }))}</div>` +
           '<label style="display:block;font-size:14px;color:#444;margin-bottom:8px;">' + escapeHtml(t('imgSaveDpi')) + ' ' +
-            `<span id="jpegDpiVal">${DEFAULT_RASTER_DPI}</span></label>` +
+            `<span id="jpegDpiVal">${saved.dpi}</span></label>` +
           `<input id="jpegDpiSlider" type="range" min="${MIN_RASTER_DPI}" max="${MAX_RASTER_DPI}" ` +
-            `value="${DEFAULT_RASTER_DPI}" step="12" style="width:100%;margin-bottom:4px;">` +
+            `value="${saved.dpi}" step="12" style="width:100%;margin-bottom:4px;">` +
           '<div style="font-size:12px;color:#888;margin-bottom:14px;">' + escapeHtml(t('imgSaveDpiHint')) + '</div>' +
           '<label style="display:block;font-size:14px;color:#444;margin-bottom:8px;">' + escapeHtml(t('imgSaveQuality')) + ' ' +
-            '<span id="jpegQualityVal">92</span>%</label>' +
-          '<input id="jpegQualitySlider" type="range" min="40" max="100" value="92" step="1" ' +
+            `<span id="jpegQualityVal">${saved.quality}</span>%</label>` +
+          `<input id="jpegQualitySlider" type="range" min="40" max="100" value="${saved.quality}" step="1" ` +
             'style="width:100%;margin-bottom:14px;">' +
           '<div style="font-size:14px;color:#444;margin-bottom:20px;"><span id="jpegSizeLabel">' + escapeHtml(t('imgSaveFileSize')) + '</span> ' +
             '<strong id="jpegSizeEst">' + escapeHtml(t('imgSaveEstimating')) + '</strong></div>' +
@@ -34126,6 +34209,9 @@
             `placeholder="${escapeHtml(t('encryptPwdPlaceholder'))}" ` +
             'style="display:none;width:100%;box-sizing:border-box;padding:10px 12px;font-size:14px;' +
               'border:1px solid #ccc;border-radius:6px;margin-bottom:14px;">' +
+          `<label class="pm-jpeg-output-tabs" title="${escapeHtml(t('imgSaveTabsTip'))}"
+            style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+            <input id="jpegOpenTabs" type="checkbox"> ${escapeHtml(t('bookmarkExportTabs'))}</label>` +
           '<div style="display:flex;gap:12px;justify-content:center;">' +
             '<button id="jpegOk" style="padding:10px 28px;border:none;border-radius:6px;background:#3498db;' +
               'color:#fff;font-weight:bold;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveContinue')) + '</button>' +
@@ -34153,18 +34239,28 @@
         const sizeEl = box.querySelector('#jpegSizeEst');
         const encryptCheck = box.querySelector('#jpegEncryptCheck');
         const encryptPwdInput = box.querySelector('#jpegEncryptPwd');
-        encryptCheck.onchange = () => {
+        const openTabs = box.querySelector('#jpegOpenTabs');
+        encryptCheck.checked = saved.encrypt;
+        openTabs.checked = saved.openTabs;
+        function updateOutputModes() {
+          openTabs.disabled = encryptCheck.checked || !pmTabsEnabled();
+          encryptCheck.disabled = openTabs.checked;
           encryptPwdInput.style.display = encryptCheck.checked ? 'block' : 'none';
           encryptPwdInput.style.borderColor = '#ccc';
-          if (encryptCheck.checked) setTimeout(() => { try { encryptPwdInput.focus(); } catch (_) {} }, 0);
+        }
+        encryptCheck.onchange = () => {
+          updateOutputModes();
+          if (encryptCheck.checked) encryptPwdInput.focus();
         };
+        openTabs.onchange = updateOutputModes;
+        updateOutputModes();
         let estimateToken = 0;
         let debounceTimer = null;
         let closed = false;
 
         const getScale = () => dpiToPdfScale(parseInt(dpiSlider.value, 10));
         const getQuality = () => parseInt(qualitySlider.value, 10) / 100;
-        const preview = pmInitImageSavePreview(box, srcBytes, pageCount, getScale, getQuality);
+        const preview = pmInitImageSavePreview(box, srcBytes, pageCount, getScale, getQuality, startPage);
 
         const close = (result) => {
           if (closed) return;
@@ -34223,6 +34319,7 @@
             jpegQuality: getQuality(),
             scale: dpiToPdfScale(dpi),
             dpi,
+            openTabs: openTabs.checked,
             encryptPassword: encryptCheck.checked ? encryptPwdInput.value : null
           });
         };
@@ -34772,19 +34869,20 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
-      let imageSourceBytes;
+      let imageSourceBytes, imageOptions;
 
       if (asImage) {
+        const startPage = pmImagePreviewStartPage(indicesToExport);
         showLoading(t('loadingPreparing'));
         try {
           imageSourceBytes = await buildExportPdfBytes(indicesToExport);
           hideLoading();
-          const opts = await showImageSaveOptionsDialog(
-            imageSourceBytes, indicesToExport.length, t('imgSaveExportTitle'));
-          if (!opts) return;
-          jpegQuality = opts.jpegQuality;
-          rasterScale = opts.scale;
-          encryptPassword = opts.encryptPassword || null;
+          imageOptions = await showImageSaveOptionsDialog(
+            imageSourceBytes, indicesToExport.length, t('imgSaveExportTitle'), startPage);
+          if (!imageOptions) return;
+          jpegQuality = imageOptions.jpegQuality;
+          rasterScale = imageOptions.scale;
+          encryptPassword = imageOptions.encryptPassword;
         } catch (e) {
           hideLoading();
           console.error(e);
@@ -34797,6 +34895,9 @@
       }
 
       let suggestedName = buildExportFileName(indicesToExport);
+      if (imageOptions?.openTabs) {
+        return pmOutputImagePdfInTab(imageSourceBytes, imageOptions, suggestedName, t('loadingExportPagesAsImages'));
+      }
 
       if (pmTabsEnabled() && pmActiveId != null) pmCaptureActive();
 
@@ -34852,6 +34953,7 @@
           a.click();
           URL.revokeObjectURL(url);
         }
+        if (imageOptions) pmRememberImageOutputOptions(imageOptions);
         if (compressOnly) {
           if (compressChangedCount > 0) {
             alert(t('compressPdfResult', { before: formatBytes(compressBeforeSize), after: formatBytes(bytes.length) }));
@@ -35248,7 +35350,7 @@
       let jpegQuality = 0.92;
       let rasterScale = dpiToPdfScale(DEFAULT_RASTER_DPI);
       let encryptPassword = null;
-      let imageSourceBytes;
+      let imageSourceBytes, imageOptions;
 
       if (asImage) {
         showLoading(t('loadingPreparing'));
@@ -35256,16 +35358,17 @@
           pmCaptureActive();
           const keep = pdfDoc.getPageIndices().filter(page => !markedForDeletion.has(page));
           const pageCount = keep.length;
+          const startPage = pmImagePreviewStartPage(keep);
           if (markedForDeletion.size && pageCount) imageSourceBytes = await buildExportPdfBytes(keep);
           else if (peDocumentHasEditorObjects() || peDocumentHasPendingShapeRaster(pdfDoc) || peDocumentHasRedactedPages(pdfDoc)) {
             imageSourceBytes = await peBuildFlattenedPdfBytes(pdfDoc);
           } else imageSourceBytes = await buildBytesForSave(true);
           hideLoading();
-          const opts = await showImageSaveOptionsDialog(imageSourceBytes, pageCount, t('imgSaveSaveTitle'));
-          if (!opts) return;
-          jpegQuality = opts.jpegQuality;
-          rasterScale = opts.scale;
-          encryptPassword = opts.encryptPassword || null;
+          imageOptions = await showImageSaveOptionsDialog(imageSourceBytes, pageCount, t('imgSaveSaveTitle'), startPage);
+          if (!imageOptions) return;
+          jpegQuality = imageOptions.jpegQuality;
+          rasterScale = imageOptions.scale;
+          encryptPassword = imageOptions.encryptPassword;
         } catch (e) {
           hideLoading();
           console.error(e);
@@ -35279,6 +35382,9 @@
 
       // The default name is with the extension .pdf
       let suggestedName = suggestPdfSaveFileName(currentFileName);
+      if (imageOptions?.openTabs) {
+        return pmOutputImagePdfInTab(imageSourceBytes, imageOptions, suggestedName, t('loadingSavingPagesAsImages'));
+      }
 
       if (pmTabsEnabled() && pmActiveId != null) pmCaptureActive();
 
@@ -35379,6 +35485,8 @@
           a.click();
           URL.revokeObjectURL(url);
         }
+
+        if (imageOptions) pmRememberImageOutputOptions(imageOptions);
 
         // We update the preview ONLY if the pages were actually deleted when saving.
         // If nothing was deleted, the composition of the pages has not changed, re-rendering is not needed.
@@ -43719,6 +43827,7 @@ async function pmShowBookmarkExport(contextId = null) {
   let boxDrag = null;
   let skipClick = false;
   tabs.disabled = !pmTabsEnabled();
+  try { tabs.checked = !tabs.disabled && localStorage.getItem('pmBookmarkExportOpenTabs') === 'true'; } catch (_) {}
   const rows = sections.map((section, index) => {
     const { start, end, title, level, path, hasChildren } = section;
     const range = start == null ? '' : start + 1 === end ? String(end) : `${start + 1}–${end}`;
@@ -43995,7 +44104,7 @@ async function pmExportBookmarkGroups(groups, tree, openTabs, originId) {
       const name = stem + '.pdf';
       const bytes = await buildExportPdfBytes(group.indices, tree);
       if (openTabs) {
-        files.push(new File([bytes], name, { type: 'application/pdf' }));
+        files.push({ bytes, name });
       } else if (directory) {
         let candidate = name;
         for (let suffix = 2; ; suffix++) {
@@ -44022,19 +44131,13 @@ async function pmExportBookmarkGroups(groups, tree, openTabs, originId) {
       }
     }
 
-    if (openTabs && pmPar.on) {
-      pmCaptureActive();
-      pmParTeardown();
-      await pmActivateStandard(originId, true, true);
-    }
     if (openTabs) {
       hideLoading();
-      for (const file of files) {
-        const before = pmTabs.length;
-        await pmOpenOneFileAsTab(file, null);
-        if (pmTabs.length === before) break;
+      for (const { bytes, name } of files) {
+        if (!await pmOpenGeneratedPdfAsTab(bytes, name, originId)) return;
       }
     }
+    try { localStorage.setItem('pmBookmarkExportOpenTabs', String(openTabs)); } catch (_) {}
   } catch (error) {
     console.error(error);
     alert(t('alertExportPagesError'));
