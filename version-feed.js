@@ -1,18 +1,18 @@
 /* Auto-generated version feed for the About dialog. Do not edit by hand. */
 window.__PDF_MANAGER_VERSION_FEED__ = {
-  "build": "build-259",
-  "number": 259,
-  "commit": "3ac43216bdb16ee3facf5c5565a454583389b023",
-  "shortCommit": "3ac4321",
-  "date": "2026-11-03T13:24:31Z",
+  "build": "build-269",
+  "number": 269,
+  "commit": "cbb88371659172d2c91e1da2ab0f783a95acfe00",
+  "shortCommit": "cbb8837",
+  "date": "2026-12-03T13:54:37Z",
   "downloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/latest/download/PDF_manager_online.html",
   "offlineDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/latest/download/PDF_manager_offline.html",
-  "windowsVersion": "0.1.51",
-  "windowsDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/windows-v0.1.51",
-  "linuxVersion": "0.1.51",
-  "linuxDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/linux-v0.1.51",
-  "androidVersion": "0.1.51",
-  "androidDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/android-v0.1.51",
-  "androidApkUrl": "https://github.com/65WebDev/PDF-Manager/releases/download/android-v0.1.51/PDF-Manager_0.1.51.apk",
-  "updatedAt": "2026-11-03T13:24:43.818Z"
+  "windowsVersion": "0.1.53",
+  "windowsDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/windows-v0.1.53",
+  "linuxVersion": "0.1.53",
+  "linuxDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/linux-v0.1.53",
+  "androidVersion": "0.1.53",
+  "androidDownloadUrl": "https://github.com/65WebDev/PDF-Manager/releases/tag/android-v0.1.53",
+  "androidApkUrl": "https://github.com/65WebDev/PDF-Manager/releases/download/android-v0.1.53/PDF-Manager_0.1.53.apk",
+  "updatedAt": "2026-12-03T14:33:32.736Z"
 };
