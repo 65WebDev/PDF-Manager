@@ -2053,9 +2053,11 @@
     .pm-bookmark-export-tree { margin: 0; padding: 6px; min-width: 0; border: 1px solid #8888; border-radius: 6px; }
     .pm-bookmark-export-tree legend { padding: 0 4px; }
     .pm-bookmark-export-all {
-      display: flex; align-items: center; gap: 6px; padding: 4px 4px 8px;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 4px 4px 8px;
       margin-bottom: 6px; border-bottom: 1px solid #8888;
     }
+    .pm-bookmark-export-all select { font: inherit; max-width: 100%; }
+    html[data-theme="dark"] .pm-bookmark-export-all select { background: #1c2128; border-color: #4a5058; }
     .pm-bookmark-export-list { max-height: 45vh; overflow-y: auto; }
     .pm-bookmark-export-body { position: relative; padding-right: 28px; }
     .pm-bookmark-export-row { display: flex; align-items: center; min-height: 30px; gap: 4px; margin: 2px 0; border-radius: 6px; }
@@ -10417,6 +10419,9 @@
         bookmarkExportCount: 'Результатов: {n}',
         bookmarksSelectSectionPages: 'Выделить страницы',
         bookmarkExportAll: 'Выбрать все',
+        bookmarkExportAllLevels: 'Все закладки',
+        bookmarkExportLevel: 'Закладки {n} уровня',
+        bookmarkExportSelectLevel: 'Уровень закладок',
         bookmarkExportHelp: 'Отметьте разделы. Потяните верхний или нижний край скобки, чтобы сохранить охваченные разделы одним PDF.',
         bookmarkExportToggle: 'Свернуть или раскрыть вложенные закладки',
         bookmarkExportTop: 'Верхняя граница группы',
@@ -10985,6 +10990,9 @@
         bookmarkExportCount: 'Outputs: {n}',
         bookmarksSelectSectionPages: 'Select pages',
         bookmarkExportAll: 'Select all',
+        bookmarkExportAllLevels: 'All bookmarks',
+        bookmarkExportLevel: 'Level {n} bookmarks',
+        bookmarkExportSelectLevel: 'Bookmark level',
         bookmarkExportHelp: 'Select sections. Drag the top or bottom of a bracket to export the enclosed sections as one PDF.',
         bookmarkExportToggle: 'Collapse or expand nested bookmarks',
         bookmarkExportTop: 'Top of the group',
@@ -11553,6 +11561,9 @@
         bookmarkExportCount: 'Resultados: {n}',
         bookmarksSelectSectionPages: 'Seleccionar páginas',
         bookmarkExportAll: 'Seleccionar todo',
+        bookmarkExportAllLevels: 'Todos los marcadores',
+        bookmarkExportLevel: 'Marcadores de nivel {n}',
+        bookmarkExportSelectLevel: 'Nivel de marcadores',
         bookmarkExportHelp: 'Selecciona las secciones. Arrastra un extremo del corchete para exportar las secciones incluidas en un PDF.',
         bookmarkExportToggle: 'Contraer o expandir marcadores anidados',
         bookmarkExportTop: 'Límite superior del grupo',
@@ -12166,6 +12177,9 @@
         bookmarkExportCount: '输出数量：{n}',
         bookmarksSelectSectionPages: '选择页面',
         bookmarkExportAll: '全选',
+        bookmarkExportAllLevels: '所有书签',
+        bookmarkExportLevel: '第 {n} 级书签',
+        bookmarkExportSelectLevel: '书签级别',
         bookmarkExportHelp: '选择章节。拖动方括号的上端或下端，可将框住的章节导出为一个 PDF。',
         bookmarkExportToggle: '折叠或展开嵌套书签',
         bookmarkExportTop: '分组上边界',
@@ -43842,6 +43856,7 @@ async function pmShowBookmarkExport(contextId = null) {
   if (pdfDoc !== source || pmActiveId !== originId) return;
   const sections = pmBookmarkExportSections(tree, source.getPageCount());
   if (!sections.some(section => section.start != null)) { alert(t('bookmarkExportNone')); return; }
+  const levelCount = sections.reduce((count, section) => Math.max(count, section.level + 1), 0);
 
   const dialog = document.createElement('dialog');
   dialog.className = 'pm-modal-box pm-wm-box pm-bookmark-export modal-overlay-active';
@@ -43850,7 +43865,14 @@ async function pmShowBookmarkExport(contextId = null) {
     <p>${escapeHtml(t('bookmarkExportHelp'))}</p>
     <fieldset class="pm-bookmark-export-tree">
       <legend>${escapeHtml(t('bookmarksPanel'))}</legend>
-      <label class="pm-bookmark-export-all"><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
+      <div class="pm-bookmark-export-all">
+        <label><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
+        ${levelCount > 1 ? `<select data-export-level aria-label="${escapeHtml(t('bookmarkExportSelectLevel'))}">
+          <option value="">${escapeHtml(t('bookmarkExportAllLevels'))}</option>
+          ${Array.from({ length: levelCount }, (_, level) =>
+            `<option value="${level}">${escapeHtml(t('bookmarkExportLevel', { n: level + 1 }))}</option>`).join('')}
+        </select>` : ''}
+      </div>
       <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
     </fieldset>
     <label class="pm-bookmark-export-options" title="${escapeHtml(t('bookmarkExportTabsTip'))}"><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
@@ -43866,6 +43888,7 @@ async function pmShowBookmarkExport(contextId = null) {
   const list = form.querySelector('.pm-bookmark-export-list');
   const body = form.querySelector('.pm-bookmark-export-body');
   const all = form.querySelector('[data-export-all]');
+  const scope = form.querySelector('[data-export-level]');
   const submit = form.querySelector('[type=submit]');
   const tabs = form.elements.namedItem('tabs');
   const status = form.querySelector('[data-export-count]');
@@ -44023,6 +44046,11 @@ async function pmShowBookmarkExport(contextId = null) {
     }
   }
 
+  function scopedRows() {
+    const level = scope?.value ?? '';
+    return rows.filter(row => !row.select.disabled && (level === '' || row.level === Number(level)));
+  }
+
   function update() {
     rows.forEach(row => {
       row.item.hidden = !pmBookmarksIsVisible(row.path, collapsed);
@@ -44033,8 +44061,9 @@ async function pmShowBookmarkExport(contextId = null) {
         row.toggle.setAttribute('aria-expanded', String(!collapsed.has(row.path)));
       }
     });
-    const checked = rows.filter(row => row.group != null).length;
-    const available = rows.filter(row => !row.select.disabled).length;
+    const eligible = scopedRows();
+    const checked = eligible.filter(row => row.group != null).length;
+    const available = eligible.length;
     all.disabled = available === 0;
     all.checked = available > 0 && checked === available;
     all.indeterminate = checked > 0 && checked < available;
@@ -44121,7 +44150,7 @@ async function pmShowBookmarkExport(contextId = null) {
   }, true);
 
   all.addEventListener('change', () => {
-    rows.forEach(row => { if (!row.select.disabled) row.group = all.checked ? (row.group ?? nextGroup++) : null; });
+    scopedRows().forEach(row => { row.group = all.checked ? (row.group ?? nextGroup++) : null; });
   });
   form.addEventListener('change', update);
   form.querySelector('.pm-wm-cancel').onclick = () => dialog.close();
