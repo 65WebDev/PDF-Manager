@@ -2050,6 +2050,10 @@
     .pm-bookmark-export h3, .pm-bookmark-export p { margin: 0; }
     .pm-bookmark-export-tree { margin: 0; padding: 6px; min-width: 0; border: 1px solid #8888; border-radius: 6px; }
     .pm-bookmark-export-tree legend { padding: 0 4px; }
+    .pm-bookmark-export-all {
+      display: flex; align-items: center; gap: 6px; padding: 4px 4px 8px;
+      margin-bottom: 6px; border-bottom: 1px solid #8888;
+    }
     .pm-bookmark-export-list { max-height: 45vh; overflow-y: auto; }
     .pm-bookmark-export-body { position: relative; padding-right: 28px; }
     .pm-bookmark-export-row { display: flex; align-items: center; min-height: 30px; gap: 4px; margin: 2px 0; border-radius: 6px; }
@@ -10660,6 +10664,7 @@
         imgSaveSaveTitle: 'Сохранить как изображение',
         imgSaveJpegTitle: 'Качество JPEG',
         imgSavePreview: 'Предпросмотр',
+        imgSaveOpenNewTab: 'Открыть в новой вкладке',
         imgSaveTabsTip: 'Открыть PDF с изображениями в новой вкладке вместо сохранения на диск',
         imgSavePages: 'Страниц: {n}',
         imgSaveDpi: 'Разрешение (DPI):',
@@ -11226,6 +11231,7 @@
         imgSaveSaveTitle: 'Save as image',
         imgSaveJpegTitle: 'JPEG quality',
         imgSavePreview: 'Preview',
+        imgSaveOpenNewTab: 'Open in a new tab',
         imgSaveTabsTip: 'Open the image PDF in a new tab instead of saving it to disk',
         imgSavePages: 'Pages: {n}',
         imgSaveDpi: 'Resolution (DPI):',
@@ -11792,6 +11798,7 @@
         imgSaveSaveTitle: 'Guardar como imagen',
         imgSaveJpegTitle: 'Calidad JPEG',
         imgSavePreview: 'Vista previa',
+        imgSaveOpenNewTab: 'Abrir en una pestaña nueva',
         imgSaveTabsTip: 'Abrir el PDF de imágenes en una pestaña nueva en vez de guardarlo en el disco',
         imgSavePages: 'Páginas: {n}',
         imgSaveDpi: 'Resolución (DPI):',
@@ -12425,6 +12432,7 @@
         imgSaveSaveTitle: '另存为图片',
         imgSaveJpegTitle: 'JPEG 质量',
         imgSavePreview: '预览',
+        imgSaveOpenNewTab: '在新标签页中打开',
         imgSaveTabsTip: '在新标签页中打开图像 PDF，而不是保存到磁盘',
         imgSavePages: '页数：{n}',
         imgSaveDpi: '分辨率 (DPI)：',
@@ -34199,7 +34207,7 @@
           '<div style="font-size:14px;color:#444;margin-bottom:20px;"><span id="jpegSizeLabel">' + escapeHtml(t('imgSaveFileSize')) + '</span> ' +
             '<strong id="jpegSizeEst">' + escapeHtml(t('imgSaveEstimating')) + '</strong></div>' +
           '<label id="jpegEncryptToggle" style="display:flex;align-items:center;gap:8px;' +
-            'font-size:14px;color:#444;margin-bottom:14px;cursor:pointer;">' +
+            'font-size:15px;color:#444;margin-bottom:14px;cursor:pointer;">' +
             '<input type="checkbox" id="jpegEncryptCheck">' +
             '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -34210,8 +34218,8 @@
             'style="display:none;width:100%;box-sizing:border-box;padding:10px 12px;font-size:14px;' +
               'border:1px solid #ccc;border-radius:6px;margin-bottom:14px;">' +
           `<label class="pm-jpeg-output-tabs" title="${escapeHtml(t('imgSaveTabsTip'))}"
-            style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-            <input id="jpegOpenTabs" type="checkbox"> ${escapeHtml(t('bookmarkExportTabs'))}</label>` +
+            style="display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:14px;">
+            <input id="jpegOpenTabs" type="checkbox"> ${escapeHtml(t('imgSaveOpenNewTab'))}</label>` +
           '<div style="display:flex;gap:12px;justify-content:center;">' +
             '<button id="jpegOk" style="padding:10px 28px;border:none;border-radius:6px;background:#3498db;' +
               'color:#fff;font-weight:bold;cursor:pointer;font-size:15px;">' + escapeHtml(t('imgSaveContinue')) + '</button>' +
@@ -43764,6 +43772,13 @@ function pmBookmarkExportResizeGroup(rows, group, visible, lo, hi) {
   });
 }
 
+function pmBookmarkExportApplyLevelRange(rows, indices, level, group) {
+  for (const index of indices) {
+    const row = rows[index];
+    if (row.level === level && !row.select.disabled) row.group = group;
+  }
+}
+
 async function pmShowBookmarkExport(contextId = null) {
   if (!pdfDoc || isLoading || document.querySelector('.pm-bookmark-export') || !pmSyncBookmarkExportButtons()) return;
   const source = pdfDoc;
@@ -43804,7 +43819,7 @@ async function pmShowBookmarkExport(contextId = null) {
     <p>${escapeHtml(t('bookmarkExportHelp'))}</p>
     <fieldset class="pm-bookmark-export-tree">
       <legend>${escapeHtml(t('bookmarksPanel'))}</legend>
-      <label><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
+      <label class="pm-bookmark-export-all"><input type="checkbox" data-export-all> ${escapeHtml(t('bookmarkExportAll'))}</label>
       <div class="pm-bookmark-export-list"><div class="pm-bookmark-export-body"></div></div>
     </fieldset>
     <label class="pm-bookmark-export-options" title="${escapeHtml(t('bookmarkExportTabsTip'))}"><input type="checkbox" name="tabs"> ${escapeHtml(t('bookmarkExportTabs'))}</label>
@@ -43833,6 +43848,7 @@ async function pmShowBookmarkExport(contextId = null) {
     const range = start == null ? '' : start + 1 === end ? String(end) : `${start + 1}–${end}`;
     const item = document.createElement('div');
     item.className = 'pm-bookmark-export-row';
+    item.dataset.index = index;
     item.style.paddingLeft = Math.min(level, 12) * 14 + 'px';
     item.innerHTML = `<button type="button" class="pm-bookmark-export-toggle"
       aria-label="${escapeHtml(t('bookmarkExportToggle'))}" ${hasChildren ? '' : 'disabled'}></button>
@@ -43856,7 +43872,8 @@ async function pmShowBookmarkExport(contextId = null) {
       event.preventDefault();
       const current = visible.indexOf(index);
       const group = rows[anchorIndex].group ?? nextGroup++;
-      pmBookmarkExportResizeGroup(rows, group, visible, Math.min(anchor, current), Math.max(anchor, current));
+      pmBookmarkExportApplyLevelRange(rows, visible.slice(Math.min(anchor, current), Math.max(anchor, current) + 1),
+        rows[anchorIndex].level, group);
       queueMicrotask(update);
     }, true);
     select.addEventListener('change', () => {
@@ -43995,8 +44012,14 @@ async function pmShowBookmarkExport(contextId = null) {
   }
 
   list.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || event.shiftKey || drag || event.target.closest('input,button')) return;
-    boxDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: list.scrollTop };
+    if (event.button !== 0 || event.shiftKey || drag || event.target.closest('button')) return;
+    const item = event.target.closest('.pm-bookmark-export-row[data-index]');
+    if (!item) return;
+    const index = Number(item.dataset.index);
+    const start = rows[index];
+    if (!start || start.select.disabled) return;
+    boxDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: list.scrollTop,
+      index, level: start.level, deselect: start.group != null };
   });
   list.addEventListener('pointerleave', () => { if (!boxDrag?.rect) boxDrag = null; });
   list.addEventListener('pointermove', event => {
@@ -44007,7 +44030,7 @@ async function pmShowBookmarkExport(contextId = null) {
       state.rect = document.createElement('div');
       state.rect.className = 'pm-bookmark-export-marquee';
       state.groups = rows.map(row => row.group);
-      state.group = nextGroup++;
+      state.group = state.deselect ? null : nextGroup++;
       body.appendChild(state.rect);
       list.setPointerCapture(event.pointerId);
     }
@@ -44032,10 +44055,7 @@ async function pmShowBookmarkExport(contextId = null) {
       return row.bottom > top && row.top < bottom;
     });
     restoreGroups(state.groups);
-    if (hits.length) {
-      pmBookmarkExportResizeGroup(rows, state.group, visible, visible.indexOf(hits[0]), visible.indexOf(hits.at(-1)));
-      anchorIndex = hits[0];
-    }
+    pmBookmarkExportApplyLevelRange(rows, hits, state.level, state.group);
     update();
   });
   function endMarquee(event, apply) {
@@ -44045,6 +44065,7 @@ async function pmShowBookmarkExport(contextId = null) {
     if (!state.rect) return;
     state.rect.remove();
     if (!apply) restoreGroups(state.groups);
+    else anchorIndex = state.index;
     skipClick = true;
     setTimeout(() => { skipClick = false; }, 0);
     update();
